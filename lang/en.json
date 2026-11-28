@@ -192,7 +192,8 @@
       "fixIntro": "Tick the creatures this is for. Your current targets are ticked.",
       "fixOk": "Use with these targets",
       "none": "No creature in combat, in range and in sight. Open Others below.",
-      "others": "Others: out of range, not in this combat, or out of sight ({count})"
+      "others": "Others: out of range, not in this combat, or out of sight ({count})",
+      "dispHint": "GM: change this token's side. Saved at once. To also fix the actor's default token, use Fix token dispositions in the token controls."
     }
   }
 }
