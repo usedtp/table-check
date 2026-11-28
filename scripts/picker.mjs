@@ -17,6 +17,9 @@ export function rank(tokenSide, sourceSide, prefer) {
   return 1;
 }
 
+/** GM only: change a token's side right in the list. */
+const dispSelect = t => `<select class="tchk-disp-pick" data-token="${t.id}" title="${esc(L("pick.dispHint"))}">${[1, 0, -1, -2].map(v => `<option value="${v}"${v === t.disposition ? " selected" : ""}>${esc(L(`disp.${v}`))}</option>`).join("")}</select>`;
+
 /**
  * relevant(t) decides which tokens are listed up front (in combat, in range, visible to the caster).
  * The rest go under a closed "Others" section, so an unusual pick is still possible.
@@ -35,7 +38,7 @@ export async function pickTokens({ scene = canvas?.scene, ticked = new Set(), pr
   const others = sorted.filter(t => !isMain(t));
   if (!tokens.length && !others.length) return null;
   const row = t => `<label class="tchk-pick"><input type="checkbox" name="${t.id}"${ticked.has(t.uuid) ? " checked" : ""}>
-      <img src="${esc(t.texture?.src ?? "")}" alt=""> ${esc(t.name)} <span class="tchk-dim">${esc(L(`disp.${t.disposition}`))}${currentLabel && ticked.has(t.uuid) ? `, ${esc(currentLabel)}` : ""}</span></label>`;
+      <img src="${esc(t.texture?.src ?? "")}" alt=""> ${esc(t.name)} <span class="tchk-dim">${game.user.isGM ? dispSelect(t) : esc(L(`disp.${t.disposition}`))}${currentLabel && ticked.has(t.uuid) ? `, ${esc(currentLabel)}` : ""}</span></label>`;
   const rows = tokens.map(row).join("") || `<p class="tchk-dim">${esc(L("pick.none"))}</p>`;
   const more = others.length ? `<details class="tchk-pick-more"><summary>${esc(L("pick.others", { count: others.length }))}</summary>${others.map(row).join("")}</details>` : "";
   const limitLine = limit ? `<p class="tchk-dim">${esc(L("pick.limit", { count: limit }))}</p>` : "";
@@ -48,7 +51,14 @@ export async function pickTokens({ scene = canvas?.scene, ticked = new Set(), pr
         callback: (event, button) => sorted.filter(t => button.form.elements[t.id]?.checked).map(t => t.id) },
       { action: "cancel", label: L("disp.cancel") }
     ],
-    rejectClose: false
+    rejectClose: false,
+    render: (event, dialog) => {
+      const root = dialog?.element ?? event?.target?.element;
+      root?.querySelectorAll?.("select.tchk-disp-pick").forEach(sel => sel.addEventListener("change", async () => {
+        const doc = scene.tokens.get(sel.dataset.token);
+        if (doc) await doc.update({ disposition: Number(sel.value) });
+      }));
+    }
   });
   return Array.isArray(ids) ? ids.map(id => scene.tokens.get(id)).filter(Boolean) : null;
 }
