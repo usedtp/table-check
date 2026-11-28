@@ -30,3 +30,9 @@
 #tchk-gm-todo .tchk-todo-buttons { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.25rem; }
 #tchk-gm-todo .tchk-todo-buttons button { width: auto; line-height: 1.4; }
 @keyframes tchk-pulse { 50% { box-shadow: 0 0 0 6px #e8891a66; } }
+
+/* Retarget token picker. */
+.tchk-pick-list { max-height: 50vh; overflow-y: auto; }
+.tchk-pick { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.tchk-pick img { width: 28px; height: 28px; border: none; object-fit: contain; }
+.tchk-dim { opacity: 0.7; font-size: 0.9em; }
