@@ -89,4 +89,8 @@ ok(() => assert.deepEqual(undoHp({ value: 30, temp: 0, tempmax: 0 }, { before: {
 // Save multiplier
 ok(() => { assert.equal(saveMultiplier("half", "success"), 0.5); assert.equal(saveMultiplier("none", "success"), 0); assert.equal(saveMultiplier("half", "failure"), 1); assert.equal(saveMultiplier("half", undefined), null); assert.equal(saveMultiplier(null, undefined), 1); });
 
+const { rank } = await import("../scripts/picker.mjs");
+ok(() => { assert.equal(rank("friendly", "friendly", "allies"), 0); assert.equal(rank("hostile", "friendly", "allies"), 2); assert.equal(rank("neutral", "friendly", "allies"), 1); });
+ok(() => { assert.equal(rank("hostile", "friendly", "enemies"), 0); assert.equal(rank("friendly", "friendly", "enemies"), 2); assert.equal(rank("hostile", null, "enemies"), 1); });
+
 console.log(`rules: ${n} checks passed`);

@@ -3,7 +3,7 @@
 Catches targeting mistakes in dnd5e and lets the GM fix them after the roll.
 
 ## What it does
-- **Warns before the roll.** The player gets "Check your targets" with Continue or Fix targets when:
+- **Warns before the roll.** The player gets "Check your targets" when one of the checks below fails. **Fix targets** opens a list of the scene's tokens (allies first for buffs, enemies first for attacks) to tick, then uses it with them. **Continue** rolls as targeted. Checks:
   - **Friendly Fire:** an attack or harmful spell is aimed at a creature on the same side, or at itself.
   - **Enemy buffed:** a heal or buff is aimed at a creature on the other side.
   - **No target:** an attack, or a spell that needs targets, with nothing targeted. Area spells are skipped.

@@ -3,6 +3,7 @@ import { log } from "./diag.mjs";
 import { diffTargets, newMode, adjustD20, saveMultiplier, ADV, DIS, NORMAL } from "./rules.mjs";
 import { L, esc, describe, resolveDescriptor, modesAgainst, sourceToken, docOf } from "./world.mjs";
 import { entriesFor, undoFor } from "./ledger.mjs";
+import { pickTokens } from "./picker.mjs";
 import { cardFlags } from "./check.mjs";
 
 /*
@@ -73,35 +74,19 @@ async function confirm(p) {
 }
 
 /** Nothing targeted on the map: let the GM tick the new targets from the scene's tokens. */
-async function pickTokens(message) {
+async function pickFor(message) {
   const sceneId = message.speaker?.scene;
   const scene = (sceneId && game.scenes.get(sceneId)) || canvas?.scene;
-  if (!scene) return [];
-  const current = new Set((message.system?.targets ?? []).map(uuidOf));
-  const tokens = scene.tokens.filter(t => t.actor)
-    .sort((a, b) => a.name.localeCompare(b.name));
-  if (!tokens.length) return [];
-  const rows = tokens.map(t => `<label class="tchk-pick"><input type="checkbox" name="${t.id}">
-      <img src="${esc(t.texture?.src ?? "")}" alt=""> ${esc(t.name)} <span class="tchk-dim">${esc(L(`disp.${t.disposition}`))}${current.has(t.uuid) ? `, ${esc(L("retarget.current"))}` : ""}</span></label>`).join("");
-  const ids = await foundry.applications.api.DialogV2.wait({
-    window: { title: L("retarget.pickTitle"), icon: "fa-solid fa-crosshairs" },
-    position: { width: 420 },
-    content: `<p>${esc(L("retarget.pickIntro"))}</p><div class="tchk-pick-list">${rows}</div>`,
-    buttons: [
-      { action: "ok", label: L("retarget.pickOk"), icon: "fa-solid fa-check", default: true,
-        callback: (event, button) => tokens.filter(t => button.form.elements[t.id]?.checked).map(t => t.id) },
-      { action: "cancel", label: L("disp.cancel") }
-    ],
-    rejectClose: false
-  });
-  return Array.isArray(ids) ? ids.map(id => scene.tokens.get(id)).filter(Boolean) : [];
+  const ticked = new Set((message.system?.targets ?? []).map(uuidOf));
+  const picked = await pickTokens({ scene, ticked, title: L("retarget.pickTitle"), intro: L("retarget.pickIntro"), okLabel: L("retarget.pickOk"), currentLabel: L("retarget.current") });
+  return picked ?? [];
 }
 
 /** GM clicked Retarget on a card. Uses the GM's map targets, or a token list if nothing is targeted. */
 export async function retarget(message, { tokens = [...game.user.targets].map(t => t.document), ask = true } = {}) {
   tokens = [...tokens];
   if (!game.user.isGM) return null;
-  if (!tokens.length && ask) tokens = await pickTokens(message);
+  if (!tokens.length && ask) tokens = await pickFor(message);
   if (!tokens?.length) {
     if (ask) ui.notifications.warn(L("retarget.noTargets"));
     return null;

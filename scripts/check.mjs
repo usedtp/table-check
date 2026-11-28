@@ -1,6 +1,7 @@
 import { MODULE_ID, cfg, checksOn, promptPlayers, warnGM } from "./settings.mjs";
 import { log } from "./diag.mjs";
 import { analyze, targetKey } from "./rules.mjs";
+import { pickTokens, setTargets } from "./picker.mjs";
 import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor } from "./world.mjs";
 
 /*
@@ -31,6 +32,7 @@ function confirmedRecently(activity, key) {
   return !!b && b.key === key && b.until > Date.now();
 }
 
+/** Returns "go", "fix" (picked new targets) or null (closed or cancelled). */
 async function ask(activity, warnings) {
   const list = warnings.map(w => `<li>${esc(warningText(w))}</li>`).join("");
   const action = await foundry.applications.api.DialogV2.wait({
@@ -42,7 +44,25 @@ async function ask(activity, warnings) {
     ],
     rejectClose: false
   });
-  return action === "go";
+  return action;
+}
+
+/** Fix targets: pick from the scene's tokens, allies first for buffs, enemies first for attacks. */
+async function fixTargets(activity, kind) {
+  const src = sourceToken(activity.actor);
+  const picked = await pickTokens({
+    scene: src?.parent ?? canvas?.scene,
+    ticked: new Set([...game.user.targets].map(t => t.document.uuid)),
+    prefer: kind?.beneficial ? "allies" : kind?.harmful ? "enemies" : null,
+    sourceSide: src ? tokenInfo(src, activity.actor).side : (activity.actor?.hasPlayerOwner ? "friendly" : "hostile"),
+    limit: kind?.count ?? null,
+    title: L("pick.fixTitle", { name: activity.item?.name ?? activity.name }),
+    intro: L("pick.fixIntro"),
+    okLabel: L("pick.fixOk")
+  });
+  if (!picked) return false;
+  setTargets(picked);
+  return true;
 }
 
 /** Shared by the use and attack hooks. Returns false to stop the roll while the prompt is open. */
@@ -62,9 +82,14 @@ function gate(activity, rerun) {
   if (!warnings.length) return;
   log().debug("prompt", { activity: activity.uuid, warnings });
   log().guard("target prompt", async () => {
-    if (!(await ask(activity, warnings))) return;
-    bypass.set(activity.uuid, { key, until: Date.now() + BYPASS_MS, confirmed: true });
-    await rerun();
+    const action = await ask(activity, warnings);
+    if (action === "go") {
+      bypass.set(activity.uuid, { key, until: Date.now() + BYPASS_MS, confirmed: true });
+      await rerun();
+    } else if (action === "fix") {
+      // New targets are checked again when it runs; a wrong pick prompts again.
+      if (await fixTargets(activity, activityKind(activity, { countKnown: !(activity.item?.type === "spell" && activity.item.system.level > 0) }))) await rerun();
+    }
   });
   return false;
 }
