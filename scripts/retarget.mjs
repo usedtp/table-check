@@ -189,7 +189,8 @@ async function attackUpdate(message, p, notes) {
   let adj = adjustD20(values, res.mode);
   if (adj.needsExtra) {
     const extra = await new Roll("1d20").evaluate();
-    await game.dice3d?.showForRoll?.(extra, game.user, true);
+    // Dice So Nice: show the die but do not wait for it; a hidden tab never finishes the animation.
+    Promise.resolve(game.dice3d?.showForRoll?.(extra, game.user, true)).catch(() => {});
     adj = adjustD20(values, res.mode, extra.total);
   }
   const data = roll.toJSON();
