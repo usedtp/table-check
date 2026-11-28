@@ -3,6 +3,7 @@
 ## 0.3.0
 - Check your targets: **Fix targets** opens a list of the scene's tokens. Allies are listed first for buffs and heals, enemies first for attacks and harmful spells. Current targets come ticked; the spell's target limit is shown. OK makes the ticked creatures your targets and uses the spell or attack again. Hidden tokens are not listed for players.
 - Retarget's token list now uses the same picker, with the card's current targets ticked.
+- Save spells with no target (Toll the Dead) say no one is asked to save, instead of mentioning Hit or Miss.
 
 ## 0.2.0
 - GM to-do bar and effect check on spell and feature cards moved here from Roll Lessons. Settings: GM to-do bar, Effect check (both on).
