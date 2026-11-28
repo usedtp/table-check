@@ -12,8 +12,9 @@ export function registerCards() {
       if (!game.user.isGM || !CARD_TYPES.has(message.type)) return;
       if (!message.getAssociatedActivity?.()) return;
       const content = html.querySelector(".message-content");
-      if (!content || content.querySelector(".tchk-bar")) return;
-      content.prepend(bar(message));
+      // dnd5e fills .message-content again after this hook, so the strip goes just before it.
+      if (!content || html.querySelector(".tchk-bar")) return;
+      content.before(bar(message));
     } catch (err) {
       log().error("card render failed", err, { messageId: message?.id });
     }

@@ -70,6 +70,9 @@ async function run(t) {
     const html = await attackCard.renderHTML();
     Hooks.callAll("renderChatMessageHTML", attackCard, html, {});
     t.ok(html.querySelector('.tchk-bar [data-tchk="retarget"]'), "GM sees the Retarget button");
+    if (ui.chat?.element?.isConnected) {
+      await t.waitFor(() => document.querySelector(`[data-message-id="${attackCard.id}"] .tchk-bar`), { message: "strip shown in the chat log" });
+    }
   });
 
   await t.step("damage applied to the ally is recorded", async () => {

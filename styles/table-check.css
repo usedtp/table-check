@@ -1,4 +1,4 @@
-.tchk-bar { border: 1px solid var(--color-border-light-tertiary, #999); border-radius: 4px; padding: 4px 6px; margin-bottom: 6px; font-size: var(--font-size-12, 12px); }
+.tchk-bar { margin: 0 4px 6px; border: 1px solid var(--color-border-light-tertiary, #999); border-radius: 4px; padding: 4px 6px; margin-bottom: 6px; font-size: var(--font-size-12, 12px); }
 .tchk-bar.tchk-warn { border-color: #c45a00; background: rgba(196, 90, 0, 0.12); }
 .tchk-head { font-weight: bold; color: #c45a00; }
 .tchk-confirmed { font-weight: normal; font-style: italic; opacity: 0.8; }
