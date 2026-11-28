@@ -1,0 +1,54 @@
+# Table Check
+
+Catches targeting mistakes in dnd5e and lets the GM fix them after the roll.
+
+## What it does
+- **Warns before the roll.** The player gets "Check your targets" with Continue or Fix targets when:
+  - **Friendly Fire:** an attack or harmful spell is aimed at a creature on the same side, or at itself.
+  - **Enemy buffed:** a heal or buff is aimed at a creature on the other side.
+  - **No target:** an attack, or a spell that needs targets, with nothing targeted. Area spells are skipped.
+  - **Too many targets:** more than the spell or feature allows.
+  - **Target at 0 HP:** a monster that is already down.
+- **Warns the GM on the card.** The same warnings show at the top of the card, GM only, marked "player confirmed" when the player chose Continue.
+- **Retarget.** Target the right tokens, then click **Retarget to my targets** on any usage, attack or damage card. Every card from that use moves:
+  - Hit/Miss is redone against the new AC. The d20 stays.
+  - Damage is applied with the new target's resistances and immunities (dnd5e works these out when Apply is clicked).
+  - Saving throws: old targets' save cards are deleted; the card says which new targets must roll.
+  - Advantage or Disadvantage from the target's conditions (Prone, Restrained, Invisible, Dodging and so on) is checked again. The first d20 stays; a second d20 is rolled if needed and the higher or lower is kept.
+  - Damage, healing and effects already applied to the wrong creature are undone and applied to the new targets.
+- **Disposition fixer.** Friendly Fire depends on token disposition. The token controls button (people icon) lists tokens that look wrong (player-owned but not Friendly, Neutral in combat) and fixes them in one go. It also opens when combat starts if anything looks wrong.
+
+Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Continue, and the GM sees it was confirmed.
+
+## Settings (world)
+| Setting | Default |
+|---|---|
+| Target warnings | Player prompt and GM warning (or Player only, GM only, Off) |
+| Check: Friendly Fire | on |
+| Check: Enemy buffed | on |
+| Check: No target | on |
+| Check: Too many targets | on |
+| Check: Target at 0 HP | on |
+| Retarget after damage or effects were applied | Undo and reapply (or Warn only) |
+| Retarget changes Advantage or Disadvantage | Adjust the roll (or Flag only) |
+| Check dispositions when combat starts | on |
+
+## Limits
+- Advantage is checked only for conditions on the target. Other sources (spells, features) are left as rolled.
+- Too many targets is not checked before the roll for upcast spells; it is checked on the card.
+- Effects are reapplied through the card's effects tray; if the card is not in the chat log, the card says to apply them by hand.
+
+## Requirements
+- Foundry VTT v14, dnd5e 6.x.
+- usedtp Logger 1.1.2 or later.
+
+## Errors and reports
+Errors go to usedtp Logger. Every Table Check strip on a card has Error and Unclear buttons. A live self-test runs once per version in the GM's browser.
+
+## API
+`game.modules.get("table-check").api`: `retarget(message, { tokens, ask })`, `plan(message, tokens)`, `warnings(activity, tokens)`, `ledger(actor, messageIds)`, `dispositions(scene)`, `openDispositions(scene)`, `report(category)`.
+
+## Release
+Bump `version` in module.json, add a CHANGELOG entry, push to main. The workflow tests, tags and attaches module.json and module.zip.
+
+Manifest: `https://github.com/usedtp/table-check/releases/latest/download/module.json`
