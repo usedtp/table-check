@@ -91,3 +91,24 @@ export function modesAgainst(attackerToken, targetToken) {
 }
 
 export const gmIds = () => game.users.filter(u => u.isGM).map(u => u.id);
+
+/* usedtp Logger self-tests make actors and scenes in this folder. Their cards are not real play. */
+export const SELF_TEST_FOLDER = "usedtp self-test";
+/** Set by Table Check's own self-test, which needs its checks to run on test cards. */
+export const ownTest = { on: false };
+
+export function isSelfTestActor(actor) {
+  if (ownTest.on || !actor) return false;
+  const base = actor.isToken ? game.actors?.get(actor.token?.actorId) : actor;
+  return (base ?? actor)?.folder?.name === SELF_TEST_FOLDER;
+}
+
+export function isSelfTest(message) {
+  if (ownTest.on || !message) return false;
+  const scene = message.speaker?.scene ? game.scenes?.get(message.speaker.scene) : null;
+  if (scene?.folder?.name === SELF_TEST_FOLDER) return true;
+  let actor = null;
+  try { actor = message.getAssociatedActor?.() ?? null; } catch (err) { actor = null; }
+  actor ??= message.speaker?.actor ? game.actors?.get(message.speaker.actor) : null;
+  return isSelfTestActor(actor);
+}

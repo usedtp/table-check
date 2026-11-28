@@ -10,11 +10,26 @@
         "gm": "GM warning only",
         "off": "Off"
       },
-      "friendlyFire": { "name": "Check: Friendly Fire", "hint": "An attack or harmful spell aimed at a creature on the same side (same token disposition), or at itself." },
-      "enemyBuffed": { "name": "Check: Enemy buffed", "hint": "A healing or buff spell aimed at a creature on the other side." },
-      "noTarget": { "name": "Check: No target", "hint": "An attack, or a spell that needs targets, used with nothing targeted. Area spells are skipped." },
-      "tooMany": { "name": "Check: Too many targets", "hint": "More targets than the spell or feature allows (Bless with 5)." },
-      "downTarget": { "name": "Check: Target at 0 HP", "hint": "An attack or harmful spell aimed at a monster that is already at 0 HP." },
+      "friendlyFire": {
+        "name": "Check: Friendly Fire",
+        "hint": "An attack or harmful spell aimed at a creature on the same side (same token disposition), or at itself."
+      },
+      "enemyBuffed": {
+        "name": "Check: Enemy buffed",
+        "hint": "A healing or buff spell aimed at a creature on the other side."
+      },
+      "noTarget": {
+        "name": "Check: No target",
+        "hint": "An attack, or a spell that needs targets, used with nothing targeted. Area spells are skipped."
+      },
+      "tooMany": {
+        "name": "Check: Too many targets",
+        "hint": "More targets than the spell or feature allows (Bless with 5)."
+      },
+      "downTarget": {
+        "name": "Check: Target at 0 HP",
+        "hint": "An attack or harmful spell aimed at a monster that is already at 0 HP."
+      },
       "retargetApplied": {
         "name": "Retarget after damage or effects were applied",
         "hint": "Undo: Retarget removes the damage, healing and effects the wrong creatures got and applies them to the new targets. Warn only: nothing applied is changed; the card says what to fix.",
@@ -27,7 +42,18 @@
         "adjust": "Adjust the roll",
         "flag": "Flag only"
       },
-      "dispositionOnCombat": { "name": "Check dispositions when combat starts", "hint": "When combat starts, open the disposition fixer if a player-owned token is not Friendly or a combatant is Neutral." }
+      "dispositionOnCombat": {
+        "name": "Check dispositions when combat starts",
+        "hint": "When combat starts, open the disposition fixer if a player-owned token is not Friendly or a combatant is Neutral."
+      },
+      "gmTodo": {
+        "name": "GM to-do bar",
+        "hint": "An orange bar at the top of the GM's screen when something needs applying: effects from spell and feature cards that never reached their creature, and damage or healing rolled against a target whose hit points did not change. Each item has the button that fixes it. Moved from Roll Lessons."
+      },
+      "effectCheck": {
+        "name": "Effect check on spell and feature cards",
+        "hint": "Under a spell or feature card that creates effects (Rage, Mage Armor, Bless, Shield), say when an effect never reached the creature it is for, or no target was selected, and apply it with one click. Shown to the GM and the player who used it. Moved from Roll Lessons."
+      }
     },
     "warn": {
       "friendlyFire": "Friendly Fire: {names} is on the same side.",
@@ -85,18 +111,75 @@
       "modeFlag": "Should be {to}, not {from} ({why}).",
       "modeAdjusted": "{from} changed to {to} ({why}). First d20 kept ({first}). New total {total}."
     },
-    "mode": { "adv": "Advantage", "dis": "Disadvantage", "normal": "a normal roll", "noCondition": "no condition on the new target" },
+    "mode": {
+      "adv": "Advantage",
+      "dis": "Disadvantage",
+      "normal": "a normal roll",
+      "noCondition": "no condition on the new target"
+    },
     "disp": {
       "title": "Fix token dispositions",
       "intro": "Friendly Fire and Enemy buffed use each token's disposition. Rows in bold look wrong; a suggestion is selected. Change anything, then Apply.",
-      "token": "Token", "now": "Now", "set": "Set to",
+      "token": "Token",
+      "now": "Now",
+      "set": "Set to",
       "prototype": "Also set each actor's default token, so new tokens come out right",
-      "apply": "Apply", "cancel": "Cancel",
+      "apply": "Apply",
+      "cancel": "Cancel",
       "none": "No tokens on this scene.",
       "done": "Changed {count} token(s).",
       "combatWarn": "Some tokens in this combat have a disposition that looks wrong.",
-      "1": "Friendly", "0": "Neutral", "-1": "Hostile", "-2": "Secret",
-      "why": { "playerOwned": "Player-owned, not Friendly", "neutralInCombat": "Neutral, in combat" }
+      "1": "Friendly",
+      "0": "Neutral",
+      "-1": "Hostile",
+      "-2": "Secret",
+      "why": {
+        "playerOwned": "Player-owned, not Friendly",
+        "neutralInCombat": "Neutral, in combat"
+      }
+    },
+    "effects": {
+      "title": "Effect not applied",
+      "state_missing": "{effect} from {item} is not on {names}.",
+      "state_off": "{effect} is on {names} but turned off.",
+      "state_empty": "{effect} on {names} was made by hand and changes nothing.",
+      "why": "Until it is, its modifiers are not counted: {what}.",
+      "whyGeneric": "Until it is, its modifiers are not counted.",
+      "w_ac": "Armor Class",
+      "w_saves": "saving throws",
+      "w_attacks": "attack rolls",
+      "w_damage": "damage",
+      "w_checks": "ability checks",
+      "w_resist": "damage resistances",
+      "w_advantage": "Advantage or Disadvantage",
+      "w_speed": "Speed",
+      "fixApply": "How to fix: click the button below to apply it to {names}.",
+      "applyTo": "Apply to {names}",
+      "noTargets": "No target was selected when {item} was used, so {effect} reached no one.",
+      "fixTargets": "How to fix: target each creature it affects (hover over its token and press T), then click Apply to my targets.",
+      "applyMyTargets": "Apply to my targets",
+      "noneTargeted": "Table Check: target the creatures first (hover over a token and press T).",
+      "noGM": "Table Check: a GM must be online to apply effects to creatures you don't own.",
+      "done": "Table Check: {count} effect(s) applied.",
+      "failed": "Table Check: the effect could not be applied. See the console (F12).",
+      "todoMissing": "{effect} from {who}'s {item} is not on {names}.",
+      "todoNoTargets": "{who} used {item} with no target selected, so its effect reached no one."
+    },
+    "todo": {
+      "head": "Table Check: {count} to apply (click to open)",
+      "notice": "Table Check, GM to apply: {text} See the orange bar at the top of the screen.",
+      "show": "Show message",
+      "dismiss": "Dismiss",
+      "failed": "Table Check: that action failed. See the console (F12).",
+      "damageNotApplied": "{who} rolled {total} {types} damage against {names}, but their hit points did not change.",
+      "healingNotApplied": "{who} rolled {total} healing for {names}, but their hit points did not change.",
+      "damageWhy": "dnd5e does not take damage off hit points by itself: someone has to apply it. Apply full damage on a hit or failed save, or half when the spell says a successful save takes half.",
+      "healingWhy": "dnd5e does not add healing to hit points by itself: someone has to apply it.",
+      "applyFull": "Apply full damage",
+      "applyHalf": "Apply half damage",
+      "applyHealing": "Apply healing",
+      "cardGone": "Table Check: that card was deleted. Item removed.",
+      "cardNotShown": "Table Check: that card is not in the chat log right now. Scroll up or open the chat log."
     }
   }
 }

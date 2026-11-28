@@ -1,20 +1,51 @@
 {
   "id": "table-check",
   "title": "Table Check",
-  "description": "Catches targeting mistakes in dnd5e: Friendly Fire, buffs on enemies, no or too many targets. Warns the player before the roll and the GM on the card. The GM can retarget any card: Hit/Miss, saves, Advantage and applied damage or effects follow the new targets. Also fixes token dispositions in bulk.",
-  "version": "0.1.0",
-  "authors": [{ "name": "Mick Kitor" }],
-  "compatibility": { "minimum": "14", "verified": "14.371" },
-  "esmodules": ["scripts/main.mjs"],
-  "styles": ["styles/table-check.css"],
-  "languages": [{ "lang": "en", "name": "English", "path": "lang/en.json" }],
+  "description": "Catches targeting mistakes in dnd5e: Friendly Fire, buffs on enemies, no or too many targets. Warns the player before the roll and the GM on the card. The GM can retarget any card: Hit/Miss, saves, Advantage and applied damage or effects follow the new targets. GM to-do bar for damage and effects never applied, effect check on spell and feature cards, bulk disposition fixer.",
+  "version": "0.2.0",
+  "authors": [
+    {
+      "name": "Mick Kitor"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14.371"
+  },
+  "esmodules": [
+    "scripts/main.mjs"
+  ],
+  "styles": [
+    "styles/table-check.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ],
   "relationships": {
-    "systems": [{ "id": "dnd5e", "type": "system", "compatibility": { "minimum": "6.0.0", "verified": "6.1.2" } }],
-    "requires": [{
-      "id": "usedtp-logger", "type": "module",
-      "manifest": "https://github.com/usedtp/usedtp-logger/releases/latest/download/module.json",
-      "compatibility": { "minimum": "1.1.2" }
-    }]
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6.0.0",
+          "verified": "6.1.2"
+        }
+      }
+    ],
+    "requires": [
+      {
+        "id": "usedtp-logger",
+        "type": "module",
+        "manifest": "https://github.com/usedtp/usedtp-logger/releases/latest/download/module.json",
+        "compatibility": {
+          "minimum": "1.1.2"
+        }
+      }
+    ]
   },
   "license": "LICENSE",
   "url": "https://github.com/usedtp/table-check",
@@ -22,5 +53,6 @@
   "download": "https://github.com/usedtp/table-check/releases/download/0.1.0/module.zip",
   "bugs": "https://github.com/usedtp/table-check/issues",
   "changelog": "https://github.com/usedtp/table-check/blob/main/CHANGELOG.md",
-  "readme": "https://github.com/usedtp/table-check#readme"
+  "readme": "https://github.com/usedtp/table-check#readme",
+  "socket": true
 }

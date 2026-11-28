@@ -3,6 +3,9 @@ import { warningsFor } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
 import { entriesFor } from "./ledger.mjs";
 import { scan, apply } from "./disposition.mjs";
+import { ownTest } from "./world.mjs";
+import { timing, listItems } from "./todo.mjs";
+import { checkCard, apply as applyEffects } from "./effects.mjs";
 
 /*
  * Live self-test, run by usedtp Logger in the GM's browser once per module version.
@@ -20,9 +23,15 @@ export async function suite(t) {
   await game.settings.set(MODULE_ID, "warnMode", "gm");
   await game.settings.set(MODULE_ID, "retargetApplied", "undo");
   await game.settings.set(MODULE_ID, "advantageChange", "adjust");
+  const waits = { ...timing };
+  ownTest.on = true;
+  timing.card = 500;
+  timing.damage = 1000;
   try {
     await run(t);
   } finally {
+    ownTest.on = false;
+    Object.assign(timing, waits);
     for (const [k, v] of Object.entries(before)) await game.settings.set(MODULE_ID, k, v);
   }
 }
@@ -127,6 +136,34 @@ async function run(t) {
     await apply(hirelingTok.parent, [row], { values: { [hirelingTok.id]: 1 }, prototype: true });
     t.equal(hirelingTok.disposition, 1, "token now Friendly");
     t.equal(hireling.prototypeToken.disposition, 1, "actor default token now Friendly");
+  });
+
+  await t.step("damage nobody applied goes on the GM to-do bar and drops when its card is deleted", async () => {
+    if (!game.settings.get(MODULE_ID, "gmTodo")) return;
+    const start = Date.now();
+    t.target(allyTok);
+    const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
+    await activity().rollDamage({}, { configure: false }, { data: { system: { origin: used?.message?.id } } });
+    const card = await t.waitFor(() => latest("damage", start), { message: "damage card" });
+    await t.waitFor(() => listItems().some(i => i.id === `dmg-${card.id}`), { timeout: 8000, message: "to-do item for the damage" });
+    t.ok(document.getElementById("tchk-gm-todo"), "orange bar shown");
+    await card.delete();
+    await t.waitFor(() => !listItems().some(i => i.id === `dmg-${card.id}`), { message: "item gone with its card" });
+  });
+
+  await t.step("Bless with no target: the effect check says so and applies it to the ally", async () => {
+    if (!game.settings.get(MODULE_ID, "effectCheck")) return;
+    const pack = game.packs.get("dnd5e.spells24");
+    if (!pack) return;
+    const [bless] = await t.items(fighter, "dnd5e.spells24", ["Bless"]);
+    for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
+    const used = await bless.system.activities.contents[0].use({ consume: false }, { configure: false }, {});
+    const card = used?.message;
+    t.ok(card, "Bless card");
+    const c = checkCard(card);
+    t.ok(c?.noTargets, "no target found");
+    await applyEffects(card, [ally]);
+    await t.waitFor(() => ally.effects.some(e => /bless/i.test(e.name)), { message: "Bless on the ally" });
   });
 
   void fighterTok;
