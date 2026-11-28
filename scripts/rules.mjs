@@ -38,7 +38,7 @@ export function classify(a) {
   );
   const count = Number.isFinite(a.count) && a.count > 0 ? a.count : null;
   const needsTarget = !area && (harmful ? a.type === "attack" || affects !== "" : beneficial && affects !== "");
-  return { harmful, beneficial, self, area, needsTarget, count };
+  return { harmful, beneficial, self, area, needsTarget, count, save: a.type === "save" };
 }
 
 /**
@@ -63,7 +63,7 @@ export function analyze(kind, source, targets, checks = {}) {
     if (on("downTarget")) add("downTarget", targets.filter(t => t.npc && Number.isFinite(t.hp) && t.hp <= 0));
   }
   if (kind.beneficial && on("enemyBuffed")) add("enemyBuffed", targets.filter(t => opposite(source.side, t.side)));
-  if (on("noTarget") && kind.needsTarget && !targets.length) out.push({ code: kind.harmful ? "noTargetAttack" : "noTargetBuff", names: [] });
+  if (on("noTarget") && kind.needsTarget && !targets.length) out.push({ code: kind.harmful ? (kind.save ? "noTargetSave" : "noTargetAttack") : "noTargetBuff", names: [] });
   if (on("tooMany") && !kind.area && kind.count && targets.length > kind.count) out.push({ code: "tooMany", names: [], count: kind.count, have: targets.length });
   return out;
 }

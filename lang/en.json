@@ -63,12 +63,13 @@
       "noTargetAttack": "No target: Hit or Miss and damage cannot be applied.",
       "noTargetBuff": "No target: the effect will not reach anyone.",
       "tooMany": "Too many targets: {have} targeted, allows {count}.",
-      "damageDiffers": "Damage targets differ from the attack's targets: {names}."
+      "damageDiffers": "Damage targets differ from the attack's targets: {names}.",
+      "noTargetSave": "No target: no one is asked to save, and damage cannot be applied."
     },
     "prompt": {
       "title": "Check your targets",
       "intro": "{name}:",
-      "how": "Fix targets: change your targets on the map, then use it again. Continue: roll with these targets; the GM is told you confirmed.",
+      "how": "Fix targets: pick the right creatures from a list, then it is used with them. Continue: roll with these targets; the GM is told you confirmed.",
       "fix": "Fix targets",
       "go": "Continue"
     },
@@ -184,6 +185,12 @@
       "applyHealing": "Apply healing",
       "cardGone": "Table Check: that card was deleted. Item removed.",
       "cardNotShown": "Table Check: that card is not in the chat log right now. Scroll up or open the chat log."
+    },
+    "pick": {
+      "limit": "Up to {count}.",
+      "fixTitle": "{name}: pick targets",
+      "fixIntro": "Tick the creatures this is for. Your current targets are ticked.",
+      "fixOk": "Use with these targets"
     }
   }
 }
