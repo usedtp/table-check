@@ -1,0 +1,192 @@
+/*
+ * Pure logic, no Foundry calls. Tested in Node.
+ *
+ * Sides come from token disposition: 1 Friendly, 0 Neutral, -1 Hostile, -2 Secret (treated as Hostile).
+ * Advantage modes match dnd5e: 1 Advantage, 0 Normal, -1 Disadvantage.
+ */
+
+export const ADV = 1;
+export const NORMAL = 0;
+export const DIS = -1;
+
+export function side(disposition) {
+  if (disposition === 1) return "friendly";
+  if (disposition === -1 || disposition === -2) return "hostile";
+  return "neutral";
+}
+
+export const sameSide = (a, b) => a !== "neutral" && a === b;
+export const opposite = (a, b) => a !== "neutral" && b !== "neutral" && a !== b;
+
+const HEALING = new Set(["healing", "temphp"]);
+
+/**
+ * What an activity does to its targets.
+ * @param {object} a  { type, affects, count, template, damageTypes: string[], effects: number }
+ * @returns {{ harmful: boolean, beneficial: boolean, self: boolean, area: boolean, needsTarget: boolean, count: number|null }}
+ */
+export function classify(a) {
+  const affects = a.affects ?? "";
+  const self = affects === "self";
+  const area = !!a.template;
+  const types = a.damageTypes ?? [];
+  const dealsDamage = types.some(t => !HEALING.has(t));
+  const harmful = !self && (a.type === "attack" || a.type === "save" || (a.type === "damage" && dealsDamage) || affects === "enemy");
+  const beneficial = !self && !harmful && (
+    a.type === "heal" || affects === "ally" || affects === "willing"
+    || (["utility", "damage"].includes(a.type) && (a.effects ?? 0) > 0 && ["creature", "any", ""].includes(affects))
+  );
+  const count = Number.isFinite(a.count) && a.count > 0 ? a.count : null;
+  const needsTarget = !area && (harmful ? a.type === "attack" || affects !== "" : beneficial && affects !== "");
+  return { harmful, beneficial, self, area, needsTarget, count };
+}
+
+/**
+ * Warnings for one use of an activity.
+ * @param {object} kind     Result of classify().
+ * @param {object} source   { name, side, uuid }
+ * @param {object[]} targets  { name, side, uuid, hp, npc }
+ * @param {object} checks   Which checks are on: { friendlyFire, enemyBuffed, noTarget, tooMany, downTarget }
+ * @returns {{ code: string, names: string[] }[]}
+ */
+export function analyze(kind, source, targets, checks = {}) {
+  const on = key => checks[key] !== false;
+  const out = [];
+  const add = (code, list) => { if (list.length) out.push({ code, names: list.map(t => t.name) }); };
+  if (kind.self) return out;
+
+  if (kind.harmful) {
+    if (on("friendlyFire")) {
+      add("selfTarget", targets.filter(t => t.uuid && t.uuid === source.uuid));
+      add("friendlyFire", targets.filter(t => t.uuid !== source.uuid && sameSide(source.side, t.side)));
+    }
+    if (on("downTarget")) add("downTarget", targets.filter(t => t.npc && Number.isFinite(t.hp) && t.hp <= 0));
+  }
+  if (kind.beneficial && on("enemyBuffed")) add("enemyBuffed", targets.filter(t => opposite(source.side, t.side)));
+  if (on("noTarget") && kind.needsTarget && !targets.length) out.push({ code: kind.harmful ? "noTargetAttack" : "noTargetBuff", names: [] });
+  if (on("tooMany") && !kind.area && kind.count && targets.length > kind.count) out.push({ code: "tooMany", names: [], count: kind.count, have: targets.length });
+  return out;
+}
+
+/** A stable key for a set of target uuids. */
+export const targetKey = uuids => [...uuids].sort().join("|");
+
+/** Which uuids left and which are new. */
+export function diffTargets(oldUuids, newUuids) {
+  const o = new Set(oldUuids);
+  const n = new Set(newUuids);
+  return { removed: [...o].filter(u => !n.has(u)), added: [...n].filter(u => !o.has(u)), kept: [...n].filter(u => o.has(u)) };
+}
+
+/* ---------------------------------------- */
+/*  Advantage from the target (2024 PHB)    */
+/* ---------------------------------------- */
+
+const ADV_STATUSES = ["blinded", "paralyzed", "petrified", "restrained", "stunned", "unconscious"];
+const AUTO_CRIT = ["paralyzed", "unconscious"];
+
+/**
+ * Advantage and Disadvantage an attack gets from the target's conditions alone.
+ * @param {Set<string>|string[]} statuses  Target status ids.
+ * @param {number} distance  Feet between the creatures.
+ * @returns {{ adv: string[], dis: string[], autoCrit: string[] }}  Each list names the conditions behind it.
+ */
+export function targetModes(statuses, distance) {
+  const s = new Set(statuses ?? []);
+  const adv = ADV_STATUSES.filter(x => s.has(x));
+  const dis = [];
+  if (s.has("prone")) (distance <= 5 ? adv : dis).push("prone");
+  if (s.has("invisible")) dis.push("invisible");
+  if (s.has("dodging")) dis.push("dodging");
+  const autoCrit = distance <= 5 ? AUTO_CRIT.filter(x => s.has(x)) : [];
+  return { adv, dis, autoCrit };
+}
+
+export const modeOf = ({ adv, dis }) => (adv && !dis ? ADV : dis && !adv ? DIS : NORMAL);
+const has = m => ({ adv: m.adv.length > 0, dis: m.dis.length > 0 });
+
+/**
+ * The advantage mode the attack should have against the new target.
+ * Assumes the rolled mode came from the old target when it matches; otherwise the rolled mode is treated as
+ * coming from other sources and is combined with the new target.
+ * @param {number} rolled  Mode the attack was rolled with.
+ * @param {object} oldM    targetModes() for the old target.
+ * @param {object} newM    targetModes() for the new target.
+ * @returns {{ mode: number, sure: boolean }}  sure=false means the module cannot tell; flag only.
+ */
+export function newMode(rolled, oldM, newM) {
+  const o = has(oldM);
+  const n = has(newM);
+  const oldMode = modeOf(o);
+  if (o.adv === n.adv && o.dis === n.dis) return { mode: rolled, sure: true };
+  if (!o.adv && !o.dis) return { mode: modeOf({ adv: rolled === ADV || n.adv, dis: rolled === DIS || n.dis }), sure: true };
+  if (rolled === oldMode) {
+    // The rolled mode is what the old target alone gives. If it was Normal because Advantage and
+    // Disadvantage cancelled out, other sources cannot be ruled out, but the old target explains it.
+    return { mode: modeOf(n), sure: true };
+  }
+  return { mode: rolled, sure: false };
+}
+
+/**
+ * New d20 results. The first d20 rolled always stays.
+ * @param {number[]} results  d20 values in roll order (1 or 2).
+ * @param {number} mode       New mode.
+ * @param {number|null} extra A freshly rolled d20, used only when one more die is needed.
+ * @returns {{ results: {result:number, active:boolean, discarded?:boolean}[], needsExtra: boolean }}
+ */
+export function adjustD20(results, mode, extra = null) {
+  const first = results[0];
+  if (mode === NORMAL) {
+    return { needsExtra: false, results: results.map((r, i) => (i === 0 ? { result: r, active: true } : { result: r, active: false, discarded: true })) };
+  }
+  let pair = results.slice(0, 2);
+  if (pair.length < 2) {
+    if (!Number.isFinite(extra)) return { needsExtra: true, results: [] };
+    pair = [first, extra];
+  }
+  const keep = mode === ADV ? Math.max(...pair) : Math.min(...pair);
+  const keepIndex = pair[0] === keep ? 0 : 1;
+  return { needsExtra: false, results: pair.map((r, i) => (i === keepIndex ? { result: r, active: true } : { result: r, active: false, discarded: true })) };
+}
+
+/** Feet between two tokens on a square grid, edge to edge. Adjacent = one grid step. */
+export function gapFeet(a, b, gridDistance = 5) {
+  // a, b: { x, y, w, h } in grid units (top-left corner and size).
+  const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+  const gx = Math.max(0, Math.abs(ax - bx) - (a.w + b.w) / 2);
+  const gy = Math.max(0, Math.abs(ay - by) - (a.h + b.h) / 2);
+  return (Math.max(Math.round(gx), Math.round(gy)) + 1) * gridDistance;
+}
+
+/* ---------------------------------------- */
+/*  Disposition check                        */
+/* ---------------------------------------- */
+
+/**
+ * Suggested disposition for a token, or null if it looks right.
+ * Player-owned tokens should be Friendly. Neutral tokens in a combat are asked about (Hostile suggested).
+ */
+export function suggestDisposition({ disposition, playerOwned, inCombat }) {
+  if (playerOwned && disposition !== 1) return { to: 1, reason: "playerOwned" };
+  if (!playerOwned && inCombat && disposition === 0) return { to: -1, reason: "neutralInCombat" };
+  return null;
+}
+
+/** Undo one ledger entry: the HP values to write so the change is reversed against the current values. */
+export function undoHp(current, entry) {
+  const back = k => (entry.before[k] ?? 0) - (entry.after[k] ?? 0);
+  return {
+    value: Math.max(0, (current.value ?? 0) + back("value")),
+    temp: Math.max(0, (current.temp ?? 0) + back("temp")),
+    tempmax: (current.tempmax ?? 0) + back("tempmax")
+  };
+}
+
+/** Damage multiplier for a save-based damage card, as dnd5e's damage tray does. null = save not rolled yet. */
+export function saveMultiplier(onSave, outcome) {
+  if (!onSave) return 1;
+  if (!outcome) return null;
+  if (outcome === "failure") return 1;
+  return onSave === "half" ? 0.5 : onSave === "full" ? 1 : 0;
+}

@@ -1,0 +1,154 @@
+import { MODULE_ID, cfg, checksOn, promptPlayers, warnGM } from "./settings.mjs";
+import { log } from "./diag.mjs";
+import { analyze, targetKey } from "./rules.mjs";
+import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf } from "./world.mjs";
+
+/*
+ * Target warnings.
+ * Before the roll: the person rolling gets a prompt (Continue / Fix targets).
+ * On the card: warnings are stored on the message and shown to the GM, with a Retarget button.
+ */
+
+const CARD_TYPES = new Set(["usage", "attack", "damage", "healing"]);
+const BYPASS_MS = 30000;
+const bypass = new Map(); // activity uuid -> { key, until }
+
+export const warningText = w => L(`warn.${w.code}`, { names: w.names.join(", "), count: w.count ?? "", have: w.have ?? "" });
+
+/** Warnings for an activity used by an actor against target tokens. */
+export function warningsFor(activity, actor, targetTokens, { from = null, scaling, countKnown = true } = {}) {
+  const kind = activityKind(activity, { scaling, countKnown });
+  if (!kind) return [];
+  const src = from ?? sourceToken(actor);
+  const source = tokenInfo(src, actor);
+  if (!src) source.side = actor?.hasPlayerOwner ? "friendly" : "hostile";
+  const targets = targetTokens.map(t => tokenInfo(docOf(t)));
+  return analyze(kind, source, targets, checksOn());
+}
+
+function confirmedRecently(activity, key) {
+  const b = bypass.get(activity.uuid);
+  return !!b && b.key === key && b.until > Date.now();
+}
+
+async function ask(activity, warnings) {
+  const list = warnings.map(w => `<li>${esc(warningText(w))}</li>`).join("");
+  const action = await foundry.applications.api.DialogV2.wait({
+    window: { title: L("prompt.title"), icon: "fa-solid fa-crosshairs" },
+    content: `<p>${esc(L("prompt.intro", { name: activity.item?.name ?? activity.name }))}</p><ul class="tchk-list">${list}</ul><p>${esc(L("prompt.how"))}</p>`,
+    buttons: [
+      { action: "fix", label: L("prompt.fix"), icon: "fa-solid fa-crosshairs", default: true },
+      { action: "go", label: L("prompt.go"), icon: "fa-solid fa-check" }
+    ],
+    rejectClose: false
+  });
+  return action === "go";
+}
+
+/** Shared by the use and attack hooks. Returns false to stop the roll while the prompt is open. */
+function gate(activity, rerun) {
+  if (!promptPlayers() || !activity) return;
+  const tokens = [...game.user.targets].map(t => t.document);
+  const key = targetKey(tokens.map(t => t.uuid));
+  if (confirmedRecently(activity, key)) return;
+  let warnings;
+  try {
+    warnings = warningsFor(activity, activity.actor, tokens, { countKnown: !(activity.item?.type === "spell" && activity.item.system.level > 0) });
+  } catch (err) {
+    log().error("target check failed", err, { activity: activity.uuid });
+    return;
+  }
+  if (!warnings.length) return;
+  log().debug("prompt", { activity: activity.uuid, warnings });
+  log().guard("target prompt", async () => {
+    if (!(await ask(activity, warnings))) return;
+    bypass.set(activity.uuid, { key, until: Date.now() + BYPASS_MS, confirmed: true });
+    await rerun();
+  });
+  return false;
+}
+
+/** The real activity on the actor's item (hooks get a clone). */
+const realActivity = activity => fromUuidSync(activity.uuid, { strict: false }) ?? activity;
+
+export function registerChecks() {
+  // Must return false synchronously to stop the use, so no guard here.
+  Hooks.on("dnd5e.preUseActivity", (activity, usageConfig, dialogConfig, messageConfig) => {
+    try {
+      return gate(activity, () => realActivity(activity).use(
+        { ...usageConfig },
+        { configure: dialogConfig?.configure ?? true },
+        { create: messageConfig?.create ?? true }
+      ));
+    } catch (err) {
+      log().error("preUseActivity check failed", err);
+    }
+  });
+
+  Hooks.on("dnd5e.preRollAttackV2", (config, dialog, message) => {
+    try {
+      const activity = config?.subject;
+      if (activity?.type !== "attack") return;
+      const pick = ({ event, ability, ammunition, attackMode, mastery }) => ({ event, ability, ammunition, attackMode, mastery });
+      return gate(activity, () => realActivity(activity).rollAttack(
+        pick(config),
+        { configure: dialog?.configure ?? true },
+        { data: { system: { origin: foundry.utils.getProperty(message, "data.system.origin") } } }
+      ));
+    } catch (err) {
+      log().error("preRollAttack check failed", err);
+    }
+  });
+
+  // Store warnings on the card as it is made, in the browser that makes it.
+  Hooks.on("preCreateChatMessage", (message) => {
+    try {
+      if (!warnGM() || !CARD_TYPES.has(message.type)) return;
+      const flags = cardFlags(message);
+      if (flags) message.updateSource({ [`flags.${MODULE_ID}`]: flags });
+    } catch (err) {
+      log().error("card check failed", err, { type: message?.type });
+    }
+  });
+
+  Hooks.on("createChatMessage", message => {
+    try {
+      if (!game.user.isGM || message.author?.isGM) return;
+      const warnings = message.getFlag(MODULE_ID, "warnings") ?? [];
+      if (!warnings.length || !warnGM()) return;
+      ui.notifications.warn(`${L("title")}: ${warnings.map(warningText).join(" ")}`);
+    } catch (err) {
+      log().error("GM notice failed", err);
+    }
+  });
+}
+
+/** Warnings for a dnd5e card, from the targets stored on it. */
+export function cardFlags(message) {
+  const activity = message.getAssociatedActivity?.();
+  if (!activity) return null;
+  // Attack activities warn on the attack card, not the usage card.
+  if (message.type === "usage" && activity.type === "attack") return null;
+  const descriptors = message.system?.targets ?? [];
+  const uuids = descriptors.map(d => d.token ?? d.actor);
+  const tokens = descriptors.map(d => resolveDescriptor(d).token).filter(Boolean);
+  const speaker = message.speaker?.scene && message.speaker?.token ? game.scenes.get(message.speaker.scene)?.tokens.get(message.speaker.token) : null;
+  const actor = message.getAssociatedActor?.() ?? activity.actor;
+
+  let warnings;
+  if (message.type === "damage" || message.type === "healing") {
+    const attack = message.system?.origin?.getAssociatedRolls?.("attack")?.at(-1);
+    if (attack) {
+      const attackUuids = (attack.system?.targets ?? []).map(d => d.token ?? d.actor);
+      if (targetKey(attackUuids) === targetKey(uuids)) return null;
+      warnings = [{ code: "damageDiffers", names: tokens.map(t => t.name) }];
+    }
+  }
+  warnings ??= warningsFor(activity, actor, tokens, { from: speaker, scaling: message.system?.scaling });
+  if (!warnings.length) return null;
+  const b = bypass.get(activity.uuid);
+  const confirmed = !!b?.confirmed && b.key === targetKey(uuids) && b.until > Date.now();
+  return { warnings, confirmed };
+}
+
+export { CARD_TYPES };

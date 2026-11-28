@@ -1,0 +1,29 @@
+export const MODULE_ID = "table-check";
+export const TITLE = "Table Check";
+
+const S = key => `TCHK.settings.${key}`;
+
+export const CHECKS = ["friendlyFire", "enemyBuffed", "noTarget", "tooMany", "downTarget"];
+
+export function registerSettings() {
+  const reg = (key, data) => game.settings.register(MODULE_ID, key, {
+    name: `${S(key)}.name`, hint: `${S(key)}.hint`, scope: "world", config: true, ...data
+  });
+  const choices = (key, values) => Object.fromEntries(values.map(v => [v, `${S(key)}.${v}`]));
+
+  reg("warnMode", { type: String, default: "both", choices: choices("warnMode", ["both", "player", "gm", "off"]) });
+  for (const key of CHECKS) reg(key, { type: Boolean, default: true });
+  reg("retargetApplied", { type: String, default: "undo", choices: choices("retargetApplied", ["undo", "warn"]) });
+  reg("advantageChange", { type: String, default: "adjust", choices: choices("advantageChange", ["adjust", "flag"]) });
+  reg("dispositionOnCombat", { type: Boolean, default: true });
+}
+
+export const cfg = new Proxy({}, {
+  get(target, key) {
+    try { return game.settings.get(MODULE_ID, key); } catch (err) { return undefined; }
+  }
+});
+
+export const checksOn = () => Object.fromEntries(CHECKS.map(k => [k, cfg[k] !== false]));
+export const promptPlayers = () => ["both", "player"].includes(cfg.warnMode);
+export const warnGM = () => ["both", "gm"].includes(cfg.warnMode);

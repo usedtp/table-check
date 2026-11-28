@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { classify, analyze, side, diffTargets, targetModes, newMode, adjustD20, gapFeet, suggestDisposition, undoHp, saveMultiplier, ADV, DIS, NORMAL } from "../scripts/rules.mjs";
+
+let n = 0;
+const ok = (fn, name) => { fn(); n++; void name; };
+
+// Sides
+ok(() => { assert.equal(side(1), "friendly"); assert.equal(side(-1), "hostile"); assert.equal(side(-2), "hostile"); assert.equal(side(0), "neutral"); });
+
+// Classify
+const atk = classify({ type: "attack", affects: "creature", count: 1, damageTypes: ["bludgeoning"] });
+ok(() => { assert.ok(atk.harmful); assert.ok(!atk.beneficial); assert.ok(atk.needsTarget); });
+const bless = classify({ type: "utility", affects: "creature", count: 3, effects: 1 });
+ok(() => { assert.ok(bless.beneficial && !bless.harmful); assert.equal(bless.count, 3); });
+const cure = classify({ type: "heal", affects: "creature", count: 1, damageTypes: ["healing"] });
+ok(() => assert.ok(cure.beneficial));
+const fireball = classify({ type: "save", affects: "creature", template: "sphere", damageTypes: ["fire"] });
+ok(() => { assert.ok(fireball.harmful && fireball.area && !fireball.needsTarget); });
+const shield = classify({ type: "utility", affects: "self", effects: 1 });
+ok(() => { assert.ok(shield.self && !shield.harmful && !shield.beneficial); });
+
+// Analyze
+const me = { name: "Fighter", side: "friendly", uuid: "t1" };
+const ally = { name: "Ally", side: "friendly", uuid: "t2", hp: 10, npc: false };
+const gob = { name: "Goblin", side: "hostile", uuid: "t3", hp: 7, npc: true };
+const deadGob = { name: "Dead Goblin", side: "hostile", uuid: "t4", hp: 0, npc: true };
+const codes = w => w.map(x => x.code).join(",");
+ok(() => assert.equal(codes(analyze(atk, me, [ally])), "friendlyFire"));
+ok(() => assert.equal(codes(analyze(atk, me, [gob])), ""));
+ok(() => assert.equal(codes(analyze(atk, me, [me])), "selfTarget"));
+ok(() => assert.equal(codes(analyze(atk, me, [deadGob])), "downTarget"));
+ok(() => assert.equal(codes(analyze(atk, me, [])), "noTargetAttack"));
+ok(() => assert.equal(codes(analyze(bless, me, [gob])), "enemyBuffed"));
+ok(() => assert.equal(codes(analyze(bless, me, [ally, ally, ally, ally])), "tooMany"));
+ok(() => assert.equal(codes(analyze(bless, me, [])), "noTargetBuff"));
+ok(() => assert.equal(codes(analyze(fireball, me, [ally, gob])), "friendlyFire"));
+ok(() => assert.equal(codes(analyze(fireball, me, [])), ""));
+ok(() => assert.equal(codes(analyze(atk, me, [ally], { friendlyFire: false })), ""));
+ok(() => assert.equal(codes(analyze(atk, { ...me, side: "neutral" }, [ally])), ""));
+ok(() => assert.equal(codes(analyze(shield, me, [gob])), ""));
+
+// Diff
+ok(() => assert.deepEqual(diffTargets(["a", "b"], ["b", "c"]), { removed: ["a"], added: ["c"], kept: ["b"] }));
+
+// Target modes (2024 PHB)
+ok(() => assert.deepEqual(targetModes(["prone"], 5), { adv: ["prone"], dis: [], autoCrit: [] }));
+ok(() => assert.deepEqual(targetModes(["prone"], 30), { adv: [], dis: ["prone"], autoCrit: [] }));
+ok(() => assert.deepEqual(targetModes(["unconscious"], 5).autoCrit, ["unconscious"]));
+ok(() => assert.deepEqual(targetModes(["paralyzed"], 10).autoCrit, []));
+ok(() => assert.deepEqual(targetModes(["invisible", "restrained"], 5), { adv: ["restrained"], dis: ["invisible"], autoCrit: [] }));
+
+const none = { adv: [], dis: [] };
+const prone5 = targetModes(["prone"], 5);
+const dodge = targetModes(["dodging"], 5);
+ok(() => assert.deepEqual(newMode(NORMAL, none, prone5), { mode: ADV, sure: true }));
+ok(() => assert.deepEqual(newMode(ADV, prone5, none), { mode: NORMAL, sure: true }));
+ok(() => assert.deepEqual(newMode(ADV, prone5, dodge), { mode: DIS, sure: true }));
+ok(() => assert.deepEqual(newMode(ADV, none, dodge), { mode: NORMAL, sure: true }), "other Advantage cancels with Dodging");
+ok(() => assert.deepEqual(newMode(DIS, prone5, none), { mode: DIS, sure: false }), "rolled mode not explained by old target");
+ok(() => assert.deepEqual(newMode(ADV, prone5, prone5), { mode: ADV, sure: true }));
+
+// Adjust d20: first stays
+ok(() => assert.deepEqual(adjustD20([7], ADV), { needsExtra: true, results: [] }));
+ok(() => assert.deepEqual(adjustD20([7], ADV, 15).results, [{ result: 7, active: false, discarded: true }, { result: 15, active: true }]));
+ok(() => assert.deepEqual(adjustD20([7], DIS, 15).results, [{ result: 7, active: true }, { result: 15, active: false, discarded: true }]));
+ok(() => assert.deepEqual(adjustD20([7, 15], DIS).results, [{ result: 7, active: true }, { result: 15, active: false, discarded: true }]));
+ok(() => assert.deepEqual(adjustD20([7, 15], NORMAL).results, [{ result: 7, active: true }, { result: 15, active: false, discarded: true }]));
+ok(() => assert.deepEqual(adjustD20([15, 7], NORMAL).results[0], { result: 15, active: true }));
+ok(() => assert.deepEqual(adjustD20([11, 11], ADV).results.filter(r => r.active).length, 1));
+
+// Distance
+ok(() => assert.equal(gapFeet({ x: 0, y: 0, w: 1, h: 1 }, { x: 1, y: 0, w: 1, h: 1 }), 5));
+ok(() => assert.equal(gapFeet({ x: 0, y: 0, w: 1, h: 1 }, { x: 1, y: 1, w: 1, h: 1 }), 5));
+ok(() => assert.equal(gapFeet({ x: 0, y: 0, w: 1, h: 1 }, { x: 3, y: 0, w: 1, h: 1 }), 15));
+ok(() => assert.equal(gapFeet({ x: 0, y: 0, w: 2, h: 2 }, { x: 2, y: 0, w: 1, h: 1 }), 5));
+
+// Disposition
+ok(() => assert.deepEqual(suggestDisposition({ disposition: -1, playerOwned: true, inCombat: false }), { to: 1, reason: "playerOwned" }));
+ok(() => assert.equal(suggestDisposition({ disposition: 1, playerOwned: true }), null));
+ok(() => assert.deepEqual(suggestDisposition({ disposition: 0, playerOwned: false, inCombat: true }), { to: -1, reason: "neutralInCombat" }));
+ok(() => assert.equal(suggestDisposition({ disposition: 0, playerOwned: false, inCombat: false }), null));
+ok(() => assert.equal(suggestDisposition({ disposition: 1, playerOwned: false, inCombat: true }), null));
+
+// Undo HP: reverses against current values, temp HP included
+ok(() => assert.deepEqual(undoHp({ value: 20, temp: 0, tempmax: 0 }, { before: { value: 25, temp: 3, tempmax: 0 }, after: { value: 20, temp: 0, tempmax: 0 } }), { value: 25, temp: 3, tempmax: 0 }));
+ok(() => assert.deepEqual(undoHp({ value: 18, temp: 0, tempmax: 0 }, { before: { value: 25, temp: 0, tempmax: 0 }, after: { value: 20, temp: 0, tempmax: 0 } }), { value: 23, temp: 0, tempmax: 0 }), "later changes kept");
+ok(() => assert.deepEqual(undoHp({ value: 30, temp: 0, tempmax: 0 }, { before: { value: 22, temp: 0, tempmax: 0 }, after: { value: 30, temp: 0, tempmax: 0 } }).value, 22), "healing undone");
+
+// Save multiplier
+ok(() => { assert.equal(saveMultiplier("half", "success"), 0.5); assert.equal(saveMultiplier("none", "success"), 0); assert.equal(saveMultiplier("half", "failure"), 1); assert.equal(saveMultiplier("half", undefined), null); assert.equal(saveMultiplier(null, undefined), 1); });
+
+console.log(`rules: ${n} checks passed`);

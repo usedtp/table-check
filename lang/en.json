@@ -1,0 +1,102 @@
+{
+  "TCHK": {
+    "title": "Table Check",
+    "settings": {
+      "warnMode": {
+        "name": "Target warnings",
+        "hint": "Who is warned when targets look wrong. The player prompt asks before the roll (Continue or fix targets). The GM warning shows on the card with a Retarget button.",
+        "both": "Player prompt and GM warning",
+        "player": "Player prompt only",
+        "gm": "GM warning only",
+        "off": "Off"
+      },
+      "friendlyFire": { "name": "Check: Friendly Fire", "hint": "An attack or harmful spell aimed at a creature on the same side (same token disposition), or at itself." },
+      "enemyBuffed": { "name": "Check: Enemy buffed", "hint": "A healing or buff spell aimed at a creature on the other side." },
+      "noTarget": { "name": "Check: No target", "hint": "An attack, or a spell that needs targets, used with nothing targeted. Area spells are skipped." },
+      "tooMany": { "name": "Check: Too many targets", "hint": "More targets than the spell or feature allows (Bless with 5)." },
+      "downTarget": { "name": "Check: Target at 0 HP", "hint": "An attack or harmful spell aimed at a monster that is already at 0 HP." },
+      "retargetApplied": {
+        "name": "Retarget after damage or effects were applied",
+        "hint": "Undo: Retarget removes the damage, healing and effects the wrong creatures got and applies them to the new targets. Warn only: nothing applied is changed; the card says what to fix.",
+        "undo": "Undo and reapply",
+        "warn": "Warn only"
+      },
+      "advantageChange": {
+        "name": "Retarget changes Advantage or Disadvantage",
+        "hint": "The new target's conditions (Prone, Restrained, Invisible, Dodging and so on) can change the attack's Advantage. Adjust: the first d20 stays; a second d20 is rolled if needed and the higher or lower is kept. Flag only: the card says what should change.",
+        "adjust": "Adjust the roll",
+        "flag": "Flag only"
+      },
+      "dispositionOnCombat": { "name": "Check dispositions when combat starts", "hint": "When combat starts, open the disposition fixer if a player-owned token is not Friendly or a combatant is Neutral." }
+    },
+    "warn": {
+      "friendlyFire": "Friendly Fire: {names} is on the same side.",
+      "selfTarget": "Friendly Fire: {names} is targeting itself.",
+      "enemyBuffed": "Enemy buffed: {names} is on the other side.",
+      "downTarget": "Target at 0 HP: {names}.",
+      "noTargetAttack": "No target: Hit or Miss and damage cannot be applied.",
+      "noTargetBuff": "No target: the effect will not reach anyone.",
+      "tooMany": "Too many targets: {have} targeted, allows {count}.",
+      "damageDiffers": "Damage targets differ from the attack's targets: {names}."
+    },
+    "prompt": {
+      "title": "Check your targets",
+      "intro": "{name}:",
+      "how": "Fix targets: change your targets on the map, then use it again. Continue: roll with these targets; the GM is told you confirmed.",
+      "fix": "Fix targets",
+      "go": "Continue"
+    },
+    "card": {
+      "check": "Target check",
+      "friendlyFire": "Friendly Fire",
+      "confirmed": "(player confirmed)",
+      "retarget": "Retarget to my targets",
+      "retargetHint": "Target the right tokens on the map, then click. Every card from this use moves to them.",
+      "retargeted": "Retargeted from {from} to {to}.",
+      "error": "Error",
+      "unclear": "Unclear",
+      "reportHint": "Report a problem with Table Check on this card"
+    },
+    "retarget": {
+      "title": "Retarget",
+      "from": "From",
+      "to": "To",
+      "noTargets": "Target the right tokens on the map first, then click Retarget.",
+      "same": "These are already the card's targets.",
+      "willUndoHp": "Undo the HP change on {name} and apply it to the new targets.",
+      "willKeepHp": "{name} already took damage or healing. It stays (setting: Warn only).",
+      "willUndoFx": "Remove {effects} from {name} and apply to the new targets.",
+      "willKeepFx": "{name} has {effects} from this. It stays (setting: Warn only).",
+      "willDeleteSaves": "Delete {count} saving throw card(s) rolled by the old targets."
+    },
+    "note": {
+      "undoHp": "{name}: HP change undone ({change}).",
+      "undoFx": "{name}: removed {effects}.",
+      "keptApplied": "{name} still has what was applied. Fix it by hand.",
+      "reapplied": "{name}: applied ({change}).",
+      "reappliedFx": "{name}: applied {effects}.",
+      "fxManual": "Effects were removed but could not be applied automatically. Open the effects tray on the usage card and apply them.",
+      "missNoDamage": "{name}: the attack misses, no damage applied.",
+      "waitSave": "{name}: roll the saving throw, then apply damage from the tray.",
+      "needSave": "New targets need saving throws: {names}. Use the save button on the card.",
+      "autoCrit": "{name} is {conditions} within 5 ft: a hit is a Critical Hit.",
+      "modesDiffer": "The new targets give different Advantage. The roll was not changed.",
+      "modeUnsure": "Rolled with {from}; the module cannot tell whether that came from the old target. The roll was not changed.",
+      "modeFlag": "Should be {to}, not {from} ({why}).",
+      "modeAdjusted": "{from} changed to {to} ({why}). First d20 kept ({first}). New total {total}."
+    },
+    "mode": { "adv": "Advantage", "dis": "Disadvantage", "normal": "a normal roll", "noCondition": "no condition on the new target" },
+    "disp": {
+      "title": "Fix token dispositions",
+      "intro": "Friendly Fire and Enemy buffed use each token's disposition. Rows in bold look wrong; a suggestion is selected. Change anything, then Apply.",
+      "token": "Token", "now": "Now", "set": "Set to",
+      "prototype": "Also set each actor's default token, so new tokens come out right",
+      "apply": "Apply", "cancel": "Cancel",
+      "none": "No tokens on this scene.",
+      "done": "Changed {count} token(s).",
+      "combatWarn": "Some tokens in this combat have a disposition that looks wrong.",
+      "1": "Friendly", "0": "Neutral", "-1": "Hostile", "-2": "Secret",
+      "why": { "playerOwned": "Player-owned, not Friendly", "neutralInCombat": "Neutral, in combat" }
+    }
+  }
+}

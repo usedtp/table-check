@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0
+- First release.
+- Target warnings: Friendly Fire, Enemy buffed, No target, Too many targets, Target at 0 HP.
+- Player prompt before the roll (Continue or Fix targets) and GM warning on the card. Setting picks either or both.
+- GM Retarget button on usage, attack and damage cards. Moves every card from the same use to the GM's targets. Hit/Miss follows the new AC; resistances follow the new target when damage is applied.
+- Undo and reapply (default): damage, healing and effects that reached the wrong creature are undone and applied to the new targets. Save cards by the old targets are deleted; new targets get a save note.
+- Advantage from the target's conditions (2024 PHB) is checked on retarget. The first d20 stays; a second d20 is rolled if needed. Setting: adjust or flag only.
+- Disposition fixer: token controls button and a check when combat starts. Bulk fix, optionally on each actor's default token.
+- Live self-test for usedtp Logger.

@@ -1,0 +1,13 @@
+.tchk-bar { border: 1px solid var(--color-border-light-tertiary, #999); border-radius: 4px; padding: 4px 6px; margin-bottom: 6px; font-size: var(--font-size-12, 12px); }
+.tchk-bar.tchk-warn { border-color: #c45a00; background: rgba(196, 90, 0, 0.12); }
+.tchk-head { font-weight: bold; color: #c45a00; }
+.tchk-confirmed { font-weight: normal; font-style: italic; opacity: 0.8; }
+.tchk-list { margin: 2px 0 4px 16px; padding: 0; }
+.tchk-notes { opacity: 0.9; }
+.tchk-record { font-style: italic; }
+.tchk-buttons { display: flex; gap: 4px; }
+.tchk-buttons button { flex: 0 0 auto; line-height: 20px; padding: 0 6px; font-size: var(--font-size-11, 11px); }
+.tchk-buttons button[data-tchk="retarget"] { flex: 1 1 auto; }
+.tchk-disp { width: 100%; }
+.tchk-disp tr.tchk-suggest td { font-weight: bold; }
+.tchk-check { display: block; margin-top: 6px; }

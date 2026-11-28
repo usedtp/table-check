@@ -1,0 +1,130 @@
+import { MODULE_ID } from "./settings.mjs";
+import { warningsFor } from "./check.mjs";
+import { retarget } from "./retarget.mjs";
+import { entriesFor } from "./ledger.mjs";
+import { scan, apply } from "./disposition.mjs";
+
+/*
+ * Live self-test, run by usedtp Logger in the GM's browser once per module version.
+ * A test fighter (Friendly) attacks a test ally (Friendly) by mistake, then the GM retargets the cards to a
+ * test goblin (Hostile, AC 5): Friendly Fire is flagged, the damage on the ally is undone and applied to the
+ * goblin, and a Prone goblin next to the fighter turns a normal attack into Advantage with the first d20 kept.
+ */
+
+const PACK = "dnd5e.equipment24";
+
+export async function suite(t) {
+  if (!game.packs.get(PACK)) return t.skip(`${PACK} compendium not found`);
+  const before = { warnMode: game.settings.get(MODULE_ID, "warnMode"), retargetApplied: game.settings.get(MODULE_ID, "retargetApplied"), advantageChange: game.settings.get(MODULE_ID, "advantageChange") };
+  // The player prompt would wait for a click; the GM card warning is what the run checks.
+  await game.settings.set(MODULE_ID, "warnMode", "gm");
+  await game.settings.set(MODULE_ID, "retargetApplied", "undo");
+  await game.settings.set(MODULE_ID, "advantageChange", "adjust");
+  try {
+    await run(t);
+  } finally {
+    for (const [k, v] of Object.entries(before)) await game.settings.set(MODULE_ID, k, v);
+  }
+}
+
+async function run(t) {
+  await t.scene();
+  const proto = { actorLink: true };
+  const fighter = await t.actor({ name: "Test Fighter", type: "character", prototypeToken: { ...proto, disposition: 1 },
+    system: { abilities: { str: { value: 16 } }, attributes: { hp: { value: 30, max: 30 } } } });
+  const ally = await t.actor({ name: "Test Ally", type: "character", prototypeToken: { ...proto, disposition: 1 },
+    system: { attributes: { ac: { calc: "flat", flat: 5 }, hp: { value: 30, max: 30 } } } });
+  const goblin = await t.actor({ name: "Test Goblin", type: "npc", prototypeToken: { ...proto, disposition: -1 },
+    system: { attributes: { ac: { calc: "flat", flat: 5 }, hp: { value: 50, max: 50 } } } });
+  const hireling = await t.actor({ name: "Test Hireling", type: "npc", ownership: { default: 3 }, prototypeToken: { ...proto, disposition: -1 } });
+  const [mace] = await t.items(fighter, PACK, ["Mace"]);
+  await mace.update({ "system.proficient": 1 });
+  const fighterTok = await t.token(fighter, { x: 200, y: 200 });
+  const allyTok = await t.token(ally, { x: 300, y: 200 });
+  const goblinTok = await t.token(goblin, { x: 200, y: 300 });
+  const hirelingTok = await t.token(hireling, { x: 900, y: 800 });
+  t.fixDice(0.53);
+  const activity = () => fighter.items.get(mace.id).system.activities.find(a => a.type === "attack");
+  const latest = (type, after) => game.messages.contents.findLast(m => m.type === type && m.getAssociatedItem?.()?.id === mace.id && m.timestamp >= after);
+
+  let attackCard;
+  let damageCard;
+
+  await t.step("Friendly Fire is found for an attack on an ally, not on an enemy", async () => {
+    const onAlly = warningsFor(activity(), fighter, [allyTok]);
+    t.ok(onAlly.some(w => w.code === "friendlyFire"), `Friendly Fire on the ally (got ${onAlly.map(w => w.code).join(",") || "none"})`);
+    const onGoblin = warningsFor(activity(), fighter, [goblinTok]);
+    t.equal(onGoblin.map(w => w.code).join(","), "", "no warning on the goblin");
+    const none = warningsFor(activity(), fighter, []);
+    t.ok(none.some(w => w.code === "noTargetAttack"), "No target warning with nothing targeted");
+  });
+
+  await t.step("the attack card on the ally carries the Friendly Fire warning", async () => {
+    const start = Date.now();
+    t.target(allyTok);
+    const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
+    await activity().rollAttack({}, { configure: false }, { data: { system: { origin: used?.message?.id } } });
+    attackCard = await t.waitFor(() => latest("attack", start), { message: "attack card" });
+    t.equal(attackCard.system.targets.map(d => d.name).join(","), "Test Ally", "card targets the ally");
+    t.ok((attackCard.getFlag(MODULE_ID, "warnings") ?? []).some(w => w.code === "friendlyFire"), "warning stored on the card");
+    const html = await attackCard.renderHTML();
+    Hooks.callAll("renderChatMessageHTML", attackCard, html, {});
+    t.ok(html.querySelector('.tchk-bar [data-tchk="retarget"]'), "GM sees the Retarget button");
+  });
+
+  await t.step("damage applied to the ally is recorded", async () => {
+    const start = Date.now();
+    await activity().rollDamage({}, { configure: false }, { data: { system: { origin: attackCard._source.system.origin } } });
+    damageCard = await t.waitFor(() => latest("damage", start), { message: "damage card" });
+    const damages = damageCard.rolls.map(r => ({ value: r.total, type: r.options.type, properties: new Set(r.options.properties ?? []) }));
+    await ally.applyDamage(damages, { isDelta: true, origin: damageCard });
+    await t.waitFor(() => entriesFor(ally, [damageCard.id]).length === 1, { message: "ledger entry on the ally" });
+    t.ok(ally.system.attributes.hp.value < 30, `ally took damage (HP ${ally.system.attributes.hp.value})`);
+  });
+
+  await t.step("Retarget moves every card to the goblin, undoes the ally's damage and applies it to the goblin", async () => {
+    const dealt = 30 - ally.system.attributes.hp.value;
+    const record = await retarget(attackCard, { tokens: [goblinTok], ask: false });
+    t.ok(record, "retarget ran");
+    await t.waitFor(() => ally.system.attributes.hp.value === 30, { message: "ally back to 30 HP" });
+    await t.waitFor(() => goblin.system.attributes.hp.value === 50 - dealt, { message: `goblin down ${dealt} HP` });
+    for (const m of [attackCard, damageCard, attackCard.getOriginatingMessage()]) {
+      const fresh = game.messages.get(m.id);
+      t.equal(fresh.system.targets.map(d => d.name).join(","), "Test Goblin", `${fresh.type} card targets the goblin`);
+    }
+    t.equal(game.messages.get(attackCard.id).system.targets[0].ac, 5, "goblin AC on the attack card");
+    t.equal((game.messages.get(attackCard.id).getFlag(MODULE_ID, "warnings") ?? []).length, 0, "warning cleared");
+    t.equal(entriesFor(ally, [damageCard.id]).length, 0, "ally ledger cleared");
+  });
+
+  await t.step("a Prone goblin next to the attacker turns a normal attack into Advantage, first d20 kept", async () => {
+    const start = Date.now();
+    t.target(allyTok);
+    const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
+    await activity().rollAttack({}, { configure: false }, { data: { system: { origin: used?.message?.id } } });
+    const card = await t.waitFor(() => latest("attack", start), { message: "second attack card" });
+    const first = card.rolls[0].d20.results[0].result;
+    t.equal(card.rolls[0].options.advantageMode ?? 0, 0, "rolled normally");
+    await goblin.toggleStatusEffect("prone", { active: true });
+    await t.waitFor(() => goblin.statuses.has("prone"), { message: "goblin prone" });
+    await retarget(card, { tokens: [goblinTok], ask: false });
+    const fresh = await t.waitFor(() => (game.messages.get(card.id).rolls[0].d20.results.length === 2 ? game.messages.get(card.id) : null), { message: "second d20 added" });
+    const roll = fresh.rolls[0];
+    t.equal(roll.options.advantageMode, 1, "now Advantage");
+    t.equal(roll.d20.results[0].result, first, "first d20 kept");
+    const kept = Math.max(...roll.d20.results.map(r => r.result));
+    t.equal(roll.d20.total, kept, "higher d20 counts");
+    t.ok(Number.isFinite(roll.total) && roll.total >= kept, `total recomputed (${roll.total})`);
+    await goblin.toggleStatusEffect("prone", { active: false });
+  });
+
+  await t.step("disposition check finds a player-owned Hostile token and fixes it", async () => {
+    const row = scan(hirelingTok.parent).find(r => r.token.id === hirelingTok.id);
+    t.equal(row?.suggestion?.to, 1, "suggests Friendly");
+    await apply(hirelingTok.parent, [row], { values: { [hirelingTok.id]: 1 }, prototype: true });
+    t.equal(hirelingTok.disposition, 1, "token now Friendly");
+    t.equal(hireling.prototypeToken.disposition, 1, "actor default token now Friendly");
+  });
+
+  void fighterTok;
+}

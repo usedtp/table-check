@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+
+// Minimal Foundry mocks.
+const hooks = {};
+const settings = { warnMode: "both", friendlyFire: true, enemyBuffed: true, noTarget: true, tooMany: true, downTarget: true };
+const loggerCalls = [];
+let dialogAnswer = "go";
+let dialogs = 0;
+globalThis.Hooks = { on: (name, fn) => { (hooks[name] ??= []).push(fn); } };
+globalThis.game = {
+  settings: { get: (m, k) => settings[k], register() {} },
+  i18n: { localize: k => k, format: (k, d) => `${k} ${JSON.stringify(d)}` },
+  user: { isGM: false, targets: new Set() },
+  modules: { get: id => (id === "usedtp-logger" ? { api: { register: () => ({
+    debug() {}, info() {}, warn() {}, unclear() {},
+    error: (m, e, d) => loggerCalls.push([m, e, d]),
+    async guard(label, fn) { try { return await fn(); } catch (err) { loggerCalls.push([label, err]); } },
+    report: async () => "logged", openReport() {}
+  }) } } : null) },
+  users: []
+};
+globalThis.canvas = { tokens: { controlled: [] } };
+globalThis.ui = { notifications: { warn() {}, info() {} } };
+globalThis.fromUuidSync = () => null;
+globalThis.foundry = { applications: { api: { DialogV2: { wait: async () => { dialogs++; return dialogAnswer; } } } }, utils: { getProperty: (o, p) => p.split(".").reduce((a, k) => a?.[k], o) } };
+
+const { registerChecks, warningsFor, cardFlags } = await import("../scripts/check.mjs");
+registerChecks();
+
+const tok = (name, disposition, uuid, hp = 10, type = "character") => ({ name, disposition, uuid, actor: { type, system: { attributes: { hp: { value: hp } } } } });
+const fighterTok = tok("Fighter", 1, "T.f");
+const allyTok = tok("Ally", 1, "T.a");
+const gobTok = tok("Goblin", -1, "T.g", 7, "npc");
+const actor = { token: fighterTok, hasPlayerOwner: true };
+let used = 0;
+const activity = { uuid: "A.mace", type: "attack", actor, item: { name: "Mace", type: "weapon", system: {} }, target: { affects: { type: "creature", count: "1" } }, damage: { parts: [{ types: new Set(["bludgeoning"]) }] }, effects: [], use: async () => { used++; } };
+
+let n = 0;
+const ok = fn => { fn(); n++; };
+
+ok(() => assert.equal(warningsFor(activity, actor, [allyTok]).map(w => w.code).join(), "friendlyFire"));
+ok(() => assert.equal(warningsFor(activity, actor, [gobTok]).length, 0));
+
+// Player prompt: stops the use, asks, then runs it again once confirmed.
+const pre = hooks["dnd5e.preUseActivity"][0];
+game.user.targets = new Set([{ document: allyTok }]);
+const res = pre(activity, {}, { configure: false }, { create: true });
+ok(() => assert.equal(res, false, "use stopped while the prompt is open"));
+await new Promise(r => setTimeout(r, 10));
+ok(() => assert.equal(dialogs, 1, "prompt shown"));
+ok(() => assert.equal(used, 1, "use run again after Continue"));
+ok(() => assert.equal(pre(activity, {}, {}, {}), undefined, "confirmed use passes"));
+
+// Fix targets: nothing runs.
+dialogAnswer = "fix";
+const other = { ...activity, uuid: "A.other" };
+pre(other, {}, {}, {});
+await new Promise(r => setTimeout(r, 10));
+ok(() => assert.equal(used, 1, "not run after Fix targets"));
+
+// No prompt when targets are fine, or when prompts are off.
+game.user.targets = new Set([{ document: gobTok }]);
+ok(() => assert.equal(pre({ ...activity, uuid: "A.3" }, {}, {}, {}), undefined));
+settings.warnMode = "gm";
+game.user.targets = new Set([{ document: allyTok }]);
+ok(() => assert.equal(pre({ ...activity, uuid: "A.4" }, {}, {}, {}), undefined, "GM-only mode: no prompt"));
+
+// Card warnings: damage with the same targets as the attack is not flagged twice; different targets are.
+globalThis.fromUuidSync = uuid => ({ "T.a": allyTok, "T.g": gobTok, "T.f": fighterTok })[uuid] ?? null;
+const attackMsg = { system: { targets: [{ token: "T.a", name: "Ally" }] } };
+const dmg = targets => ({ type: "damage", speaker: {}, getAssociatedActivity: () => activity, getAssociatedActor: () => actor, system: { targets, origin: { getAssociatedRolls: () => [attackMsg] } } });
+ok(() => assert.equal(cardFlags(dmg([{ token: "T.a", name: "Ally" }])), null));
+ok(() => assert.equal(cardFlags(dmg([{ token: "T.g", name: "Goblin" }])).warnings[0].code, "damageDiffers"));
+
+// A failure in the check reaches the logger.
+const broken = { ...activity, uuid: "A.bad", get target() { throw new Error("boom"); } };
+settings.warnMode = "both";
+pre(broken, {}, {}, {});
+ok(() => assert.ok(loggerCalls.some(([m]) => m === "target check failed"), "error logged"));
+
+console.log(`check: ${n} checks passed`);
