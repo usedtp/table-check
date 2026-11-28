@@ -72,6 +72,15 @@ const dmg = targets => ({ type: "damage", speaker: {}, getAssociatedActivity: ()
 ok(() => assert.equal(cardFlags(dmg([{ token: "T.a", name: "Ally" }])), null));
 ok(() => assert.equal(cardFlags(dmg([{ token: "T.g", name: "Goblin" }])).warnings[0].code, "damageDiffers"));
 
+// Upcast: the card uses the scaled activity's count.
+const bless = { uuid: "A.bless", type: "utility", actor, item: { name: "Bless", type: "spell", system: { level: 1 } }, target: { affects: { type: "creature", count: 3 } }, effects: [{}] };
+const blessUp = { ...bless, target: { affects: { type: "creature", count: 4 } } };
+const four = [1, 2, 3, 4].map(i => ({ token: `T.a${i}`, name: `Ally ${i}` }));
+globalThis.fromUuidSync = uuid => (uuid.startsWith("T.a") ? { ...allyTok, uuid } : null);
+const usage = { type: "usage", speaker: {}, getAssociatedActivity: opts => (opts?.scaled ? blessUp : bless), getAssociatedActor: () => actor, system: { targets: four } };
+ok(() => assert.equal(cardFlags(usage), null, "4 targets fine at level 2"));
+ok(() => assert.equal(cardFlags({ ...usage, getAssociatedActivity: () => bless }).warnings[0].code, "tooMany", "4 targets too many at level 1"));
+
 // A failure in the check reaches the logger.
 const broken = { ...activity, uuid: "A.bad", get target() { throw new Error("boom"); } };
 settings.warnMode = "both";

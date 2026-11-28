@@ -9,7 +9,7 @@
   "styles": ["styles/table-check.css"],
   "languages": [{ "lang": "en", "name": "English", "path": "lang/en.json" }],
   "relationships": {
-    "systems": [{ "id": "dnd5e", "type": "system", "compatibility": { "minimum": "6.0.0", "verified": "6.1.0" } }],
+    "systems": [{ "id": "dnd5e", "type": "system", "compatibility": { "minimum": "6.0.0", "verified": "6.1.2" } }],
     "requires": [{
       "id": "usedtp-logger", "type": "module",
       "manifest": "https://github.com/usedtp/usedtp-logger/releases/latest/download/module.json",

@@ -125,7 +125,8 @@ export function registerChecks() {
 
 /** Warnings for a dnd5e card, from the targets stored on it. */
 export function cardFlags(message) {
-  const activity = message.getAssociatedActivity?.();
+  // The scaled activity has the upcast target count (Bless at level 2 allows 4).
+  const activity = message.getAssociatedActivity?.({ scaled: true }) ?? message.getAssociatedActivity?.();
   if (!activity) return null;
   // Attack activities warn on the attack card, not the usage card.
   if (message.type === "usage" && activity.type === "attack") return null;
