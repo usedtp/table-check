@@ -187,10 +187,12 @@
       "cardNotShown": "Table Check: that card is not in the chat log right now. Scroll up or open the chat log."
     },
     "pick": {
-      "limit": "Up to {count}.",
+      "limit": "Up to {count} (more if cast at a higher level).",
       "fixTitle": "{name}: pick targets",
       "fixIntro": "Tick the creatures this is for. Your current targets are ticked.",
-      "fixOk": "Use with these targets"
+      "fixOk": "Use with these targets",
+      "none": "No creature in combat, in range and in sight. Open Others below.",
+      "others": "Others: out of range, not in this combat, or out of sight ({count})"
     }
   }
 }

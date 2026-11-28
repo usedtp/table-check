@@ -78,7 +78,10 @@ async function pickFor(message) {
   const sceneId = message.speaker?.scene;
   const scene = (sceneId && game.scenes.get(sceneId)) || canvas?.scene;
   const ticked = new Set((message.system?.targets ?? []).map(uuidOf));
-  const picked = await pickTokens({ scene, ticked, title: L("retarget.pickTitle"), intro: L("retarget.pickIntro"), okLabel: L("retarget.pickOk"), currentLabel: L("retarget.current") });
+  const src = message.getAssociatedToken?.() ?? null;
+  const combat = src && game.combats?.find(c => c.started && c.combatants.some(cb => cb.tokenId === src.id));
+  const inCombat = combat ? new Set(combat.combatants.map(cb => cb.tokenId)) : null;
+  const picked = await pickTokens({ scene, ticked, relevant: inCombat ? t => inCombat.has(t.id) : null, title: L("retarget.pickTitle"), intro: L("retarget.pickIntro"), okLabel: L("retarget.pickOk"), currentLabel: L("retarget.current") });
   return picked ?? [];
 }
 
