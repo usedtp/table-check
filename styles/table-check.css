@@ -11,3 +11,28 @@
 .tchk-disp { width: 100%; }
 .tchk-disp tr.tchk-suggest td { font-weight: bold; }
 .tchk-check { display: block; margin-top: 6px; }
+
+/* Effect check under spell and feature cards (moved from Roll Lessons). */
+.tchk-apply { margin: 0.4rem 0 0.2rem; padding: 0.3rem 0.5rem; border: 1px solid #c8780f; border-radius: 5px; font-size: var(--font-size-12, 12px); }
+.tchk-apply p { margin: 0.15rem 0; }
+.tchk-apply .tchk-apply-title { font-weight: 700; }
+.tchk-apply .tchk-warn-line { padding: 0.1rem 0.3rem; border-left: 3px solid #c8780f; background: #c8780f1f; }
+.tchk-apply .tchk-fix { padding: 0.1rem 0.3rem; border-left: 3px solid #2f7d4f; background: #2f7d4f1a; }
+.tchk-apply button { width: auto; margin: 0.2rem 0.3rem 0 0; line-height: 1.4; }
+
+/* GM to-do bar (moved from Roll Lessons). */
+#tchk-gm-todo { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 1000; max-width: min(640px, 90vw); font-size: 13px; }
+#tchk-gm-todo .tchk-todo-head { display: block; width: 100%; padding: 0.35rem 0.8rem; border: 2px solid #8a4f05; border-radius: 6px; background: #e8891a; color: #1b1003; font-weight: 700; cursor: pointer; animation: tchk-pulse 2s ease-in-out 3; }
+#tchk-gm-todo .tchk-todo-list { max-height: 60vh; overflow-y: auto; margin-top: 4px; padding: 0.4rem; border: 1px solid #8a4f05; border-radius: 6px; background: #fff8ee; color: #1b1003; }
+#tchk-gm-todo .tchk-todo-item { padding: 0.35rem 0.4rem; border-bottom: 1px solid #e3c9a3; }
+#tchk-gm-todo .tchk-todo-item:last-child { border-bottom: none; }
+#tchk-gm-todo .tchk-todo-item p { margin: 0.15rem 0; }
+#tchk-gm-todo .tchk-todo-buttons { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.25rem; }
+#tchk-gm-todo .tchk-todo-buttons button { width: auto; line-height: 1.4; }
+@keyframes tchk-pulse { 50% { box-shadow: 0 0 0 6px #e8891a66; } }
+
+/* Retarget token picker. */
+.tchk-pick-list { max-height: 50vh; overflow-y: auto; }
+.tchk-pick { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.tchk-pick img { width: 28px; height: 28px; border: none; object-fit: contain; }
+.tchk-dim { opacity: 0.7; font-size: 0.9em; }

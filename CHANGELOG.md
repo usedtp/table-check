@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+- GM to-do bar and effect check on spell and feature cards moved here from Roll Lessons. Settings: GM to-do bar, Effect check (both on).
+- To-do items drop when their card or a creature they name is deleted. Show message says when the card is gone.
+- Cards and creatures made by usedtp self-tests are ignored by the to-do bar, the effect check and the player prompt.
+- Retarget with nothing targeted on the map opens a list of the scene's tokens to tick.
+- API: `api.todo.add/remove/list` for other modules (Roll Lessons uses it for effects turned off).
+- Dice So Nice animation is no longer awaited when a retarget adds a d20.
+
 ## 0.1.0
 - First release.
 - Target warnings: Friendly Fire, Enemy buffed, No target, Too many targets, Target at 0 HP.

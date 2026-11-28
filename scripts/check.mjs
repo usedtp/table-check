@@ -1,7 +1,7 @@
 import { MODULE_ID, cfg, checksOn, promptPlayers, warnGM } from "./settings.mjs";
 import { log } from "./diag.mjs";
 import { analyze, targetKey } from "./rules.mjs";
-import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf } from "./world.mjs";
+import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor } from "./world.mjs";
 
 /*
  * Target warnings.
@@ -47,7 +47,8 @@ async function ask(activity, warnings) {
 
 /** Shared by the use and attack hooks. Returns false to stop the roll while the prompt is open. */
 function gate(activity, rerun) {
-  if (!promptPlayers() || !activity) return;
+  // Other modules' self-tests roll as the GM; a prompt would stall them.
+  if (!promptPlayers() || !activity || isSelfTestActor(activity.actor)) return;
   const tokens = [...game.user.targets].map(t => t.document);
   const key = targetKey(tokens.map(t => t.uuid));
   if (confirmedRecently(activity, key)) return;

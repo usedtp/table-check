@@ -1,5 +1,6 @@
 export const MODULE_ID = "table-check";
 export const TITLE = "Table Check";
+export const CHANNEL = `module.${MODULE_ID}`;
 
 const S = key => `TCHK.settings.${key}`;
 
@@ -16,6 +17,8 @@ export function registerSettings() {
   reg("retargetApplied", { type: String, default: "undo", choices: choices("retargetApplied", ["undo", "warn"]) });
   reg("advantageChange", { type: String, default: "adjust", choices: choices("advantageChange", ["adjust", "flag"]) });
   reg("dispositionOnCombat", { type: Boolean, default: true });
+  reg("gmTodo", { type: Boolean, default: true });
+  reg("effectCheck", { type: Boolean, default: true });
 }
 
 export const cfg = new Proxy({}, {
