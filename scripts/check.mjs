@@ -1,8 +1,8 @@
 import { MODULE_ID, cfg, checksOn, promptPlayers, warnGM } from "./settings.mjs";
 import { log } from "./diag.mjs";
 import { analyze, targetKey } from "./rules.mjs";
-import { pickTokens, setTargets } from "./picker.mjs";
-import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor } from "./world.mjs";
+import { pickTokens, setTargets, relevantFor } from "./picker.mjs";
+import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor, feetBetween } from "./world.mjs";
 
 /*
  * Target warnings.
@@ -56,6 +56,7 @@ async function fixTargets(activity, kind) {
     prefer: kind?.beneficial ? "allies" : kind?.harmful ? "enemies" : null,
     sourceSide: src ? tokenInfo(src, activity.actor).side : (activity.actor?.hasPlayerOwner ? "friendly" : "hostile"),
     limit: kind?.count ?? null,
+    relevant: src ? relevantFor(src, activity, feetBetween) : null,
     title: L("pick.fixTitle", { name: activity.item?.name ?? activity.name }),
     intro: L("pick.fixIntro"),
     okLabel: L("pick.fixOk")
@@ -88,7 +89,7 @@ function gate(activity, rerun) {
       await rerun();
     } else if (action === "fix") {
       // New targets are checked again when it runs; a wrong pick prompts again.
-      if (await fixTargets(activity, activityKind(activity, { countKnown: !(activity.item?.type === "spell" && activity.item.system.level > 0) }))) await rerun();
+      if (await fixTargets(activity, activityKind(activity))) await rerun();
     }
   });
   return false;

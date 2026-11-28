@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+- Fix targets list: only creatures in the caster's combat, within the spell or weapon's range, and in the caster's sight are listed up front. Everyone else is under a closed "Others" section. Hidden tokens and map pins (no hit points) are no longer listed.
+- Retarget list: combatants up front when the card's creature is in a combat, the rest under "Others".
+- The target limit shows the base number (Bless: 3) with a note that upcasting allows more.
+
 ## 0.3.0
 - Check your targets: **Fix targets** opens a list of the scene's tokens. Allies are listed first for buffs and heals, enemies first for attacks and harmful spells. Current targets come ticked; the spell's target limit is shown. OK makes the ticked creatures your targets and uses the spell or attack again. Hidden tokens are not listed for players.
 - Retarget's token list now uses the same picker, with the card's current targets ticked.
