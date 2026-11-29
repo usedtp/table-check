@@ -86,7 +86,8 @@ async function run(t) {
   });
 
   await t.step("a target out of range is flagged: Mace beyond reach, Javelin beyond normal range", async () => {
-    const far = await t.actor({ name: "Test Far Goblin", type: "npc", prototypeToken: { ...proto, disposition: -1 } });
+    const far = await t.actor({ name: "Test Far Goblin", type: "npc", prototypeToken: { ...proto, disposition: -1 },
+      system: { attributes: { hp: { value: 50, max: 50 } } } });
     // 8 squares to the right of the fighter: 40 ft.
     const farTok = await t.token(far, { x: 1000, y: 200 });
     const codes = (act, token, opts) => warningsFor(act, fighter, [token], opts).map(w => w.code).join(",");
