@@ -24,7 +24,7 @@ globalThis.ui = { notifications: { warn() {}, info() {} } };
 globalThis.fromUuidSync = () => null;
 globalThis.foundry = { applications: { api: { DialogV2: { wait: async () => { dialogs++; return dialogAnswer; } } } }, utils: { getProperty: (o, p) => p.split(".").reduce((a, k) => a?.[k], o) } };
 
-const { registerChecks, warningsFor, cardFlags } = await import("../scripts/check.mjs");
+const { registerChecks, warningsFor, cardFlags, retargetedTargets } = await import("../scripts/check.mjs");
 registerChecks();
 
 const tok = (name, disposition, uuid, hp = 10, type = "character") => ({ name, disposition, uuid, actor: { type, system: { attributes: { hp: { value: hp } } } } });
@@ -86,5 +86,20 @@ const broken = { ...activity, uuid: "A.bad", get target() { throw new Error("boo
 settings.warnMode = "both";
 pre(broken, {}, {}, {});
 ok(() => assert.ok(loggerCalls.some(([m]) => m === "target check failed"), "error logged"));
+
+// After a retarget, later damage takes the card's targets, not the roller's map targets.
+const goblinT = [{ token: "T.g", name: "Goblin" }];
+const card = (type, flagged) => ({ id: type, type, system: { targets: goblinT }, getFlag: () => (flagged ? { at: 1 } : undefined) });
+const rolled = (retargeted, targets = []) => {
+  const attack = card("attack", retargeted);
+  return { id: "new", type: "damage", system: { targets, origin: { getFlag: () => undefined, system: { targets: [] }, getAssociatedRolls: () => [attack] } } };
+};
+ok(() => assert.deepEqual(retargetedTargets(rolled(true)), goblinT));
+ok(() => assert.equal(retargetedTargets(rolled(false)), null));
+ok(() => assert.equal(retargetedTargets({ type: "attack", system: {} }), null));
+const msg = rolled(true);
+msg.updateSource = change => { msg.system.targets = change["system.targets"] ?? msg.system.targets; };
+hooks.preCreateChatMessage[0](msg);
+ok(() => assert.deepEqual(msg.system.targets, goblinT, "hook rewrites the targets"));
 
 console.log(`check: ${n} checks passed`);
