@@ -42,7 +42,7 @@ export async function openDialog(scene = canvas?.scene, { onlyProblems = false }
       <button type="button" class="tchk-bulk-set">${esc(L("disp.bulkSet"))}</button></div>`;
   const content = `<p>${esc(L("disp.intro"))}</p>${bulk}
     <div class="tchk-disp-wrap"><table class="tchk-disp"><thead><tr><th><input type="checkbox" class="tchk-tick-all" title="${esc(L("disp.tickAll"))}"></th><th>${esc(L("disp.token"))}</th><th>${esc(L("disp.now"))}</th><th>${esc(L("disp.set"))}</th><th></th></tr></thead><tbody>${body}</tbody></table></div>
-    <label class="tchk-check"><input type="checkbox" name="prototype" checked> ${esc(L("disp.prototype"))}</label>`;
+    <label class="tchk-check"><input type="checkbox" name="prototype" checked> ${esc(L("disp.alsoDefault"))}</label>`;
 
   const result = await foundry.applications.api.DialogV2.wait({
     window: { title: L("disp.title"), icon: "fa-solid fa-people-arrows" },
