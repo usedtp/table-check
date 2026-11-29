@@ -8,6 +8,7 @@ import { registerDisposition, openDialog, scan } from "./disposition.mjs";
 import { registerApply, injectApplyCheck } from "./effects.mjs";
 import { registerTodo, addItem, removeItem, listItems } from "./todo.mjs";
 import { suite } from "./selftest.mjs";
+import { scenarios } from "./scenarios.mjs";
 
 const api = {
   /** GM: move a card's targets to the given tokens (default: the GM's current targets). */
@@ -42,5 +43,11 @@ Hooks.once("ready", () => {
     (game.modules.get("usedtp-logger")?.api ?? globalThis.UsedtpLogger)?.selfTest?.register(MODULE_ID, suite, { title: TITLE });
   } catch (err) {
     log().error("self-test register failed", err);
+  }
+  // Optional: only when usedtp Test Bench is on.
+  try {
+    globalThis.TestBench?.register(MODULE_ID, scenarios);
+  } catch (err) {
+    log().error("scenario register failed", err);
   }
 });

@@ -97,15 +97,20 @@ export const SELF_TEST_FOLDER = "usedtp self-test";
 /** Set by Table Check's own self-test, which needs its checks to run on test cards. */
 export const ownTest = { on: false };
 
+/* Made by a usedtp Test Bench scenario for Table Check: the checks must treat it as real. */
+const onBench = doc => doc?.flags?.["usedtp-testbench"]?.module === "table-check";
+
 export function isSelfTestActor(actor) {
   if (ownTest.on || !actor) return false;
   const base = actor.isToken ? game.actors?.get(actor.token?.actorId) : actor;
+  if (onBench(base ?? actor)) return false;
   return (base ?? actor)?.folder?.name === SELF_TEST_FOLDER;
 }
 
 export function isSelfTest(message) {
   if (ownTest.on || !message) return false;
   const scene = message.speaker?.scene ? game.scenes?.get(message.speaker.scene) : null;
+  if (onBench(scene)) return false;
   if (scene?.folder?.name === SELF_TEST_FOLDER) return true;
   let actor = null;
   try { actor = message.getAssociatedActor?.() ?? null; } catch (err) { actor = null; }

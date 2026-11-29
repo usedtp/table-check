@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+- Three guided scenarios for usedtp Test Bench (optional): Friendly Fire prompt, Retarget from the map, Retarget from the list.
+- Creatures made by a Table Check scenario are checked like real ones.
+
 ## 0.4.1
 - Token dispositions window: the "Also set each actor's default token" checkbox showed its raw text key. Foundry v14 will not look up a language key named "prototype"; renamed.
 

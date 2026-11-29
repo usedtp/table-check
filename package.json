@@ -4,6 +4,6 @@
   "type": "module",
   "description": "Foundry VTT module. package.json exists only to run the tests; it is not shipped in the release zip.",
   "scripts": {
-    "test": "node tests/rules.test.mjs && node tests/diag.test.mjs && node tests/check.test.mjs"
+    "test": "node tests/rules.test.mjs && node tests/diag.test.mjs && node tests/check.test.mjs && node tests/scenarios.test.mjs"
   }
 }
