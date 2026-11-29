@@ -46,13 +46,17 @@ export function classify(a) {
  * @param {object} kind     Result of classify().
  * @param {object} source   { name, side, uuid }
  * @param {object[]} targets  { name, side, uuid, hp, npc }
- * @param {object} checks   Which checks are on: { friendlyFire, enemyBuffed, noTarget, tooMany, downTarget }
+ * @param {object} checks   Which checks are on: { friendlyFire, enemyBuffed, noTarget, tooMany, downTarget, outOfRange }
  * @returns {{ code: string, names: string[] }[]}
  */
 export function analyze(kind, source, targets, checks = {}) {
   const on = key => checks[key] !== false;
   const out = [];
   const add = (code, list) => { if (list.length) out.push({ code, names: list.map(t => t.name) }); };
+  // Range does not depend on whether the use is harmful: one warning per target that is too far.
+  if (on("outOfRange")) {
+    for (const t of targets) if (t.range && !(t.uuid && t.uuid === source.uuid)) add(t.range, [t]);
+  }
   if (kind.self) return out;
 
   if (kind.harmful) {
@@ -66,6 +70,65 @@ export function analyze(kind, source, targets, checks = {}) {
   if (on("noTarget") && kind.needsTarget && !targets.length) out.push({ code: kind.harmful ? (kind.save ? "noTargetSave" : "noTargetAttack") : "noTargetBuff", names: [] });
   if (on("tooMany") && !kind.area && kind.count && targets.length > kind.count) out.push({ code: "tooMany", names: [], count: kind.count, have: targets.length });
   return out;
+}
+
+/* ---------------------------------------- */
+/*  Range (2024 PHB)                         */
+/* ---------------------------------------- */
+
+const FEET = { ft: 1, mi: 5280, m: 10 / 3, km: 10000 / 3 };
+export const toFeet = (value, units) => Number(value) * (FEET[units] ?? 1);
+
+const positive = (value, units) => (Number(value) > 0 ? toFeet(value, units) : null);
+const ranged = (value, long) => {
+  const max = long ?? value;
+  return max ? { max, normal: value && max > value ? value : null } : null;
+};
+
+/**
+ * How far an activity reaches, in feet. null = nothing to check.
+ * @param {object} a
+ *   area: has a template (the range is to the point of origin, not to the creatures)
+ *   range: the activity's range { value, long, reach, units, override }
+ *   weapon: null, or { range: { value, long, reach, units }, melee, ranged }
+ *   attack: null, or "melee" / "ranged"
+ *   mode: attack mode of the roll, when known (oneHanded, twoHanded, offhand, thrown, thrown-offhand, ranged)
+ * @returns {{ max: number, normal: number|null }|null}  Beyond max: out of range. Beyond normal: Disadvantage.
+ */
+export function rangeSpec({ area = false, range = {}, weapon = null, attack = null, mode = null } = {}) {
+  if (area) return null;
+  const units = range.units ?? "";
+  if (weapon && attack) {
+    const own = weapon.range ?? {};
+    const data = range.override ? range : own;
+    const u = data.units || own.units || "ft";
+    const reach = (range.override ? positive(range.reach, u) ?? (weapon.ranged ? null : positive(range.value, u)) : null)
+      ?? positive(own.reach, own.units) ?? 5;
+    const far = ranged(positive(data.value, u), positive(data.long, u));
+    const asRanged = !!mode && (mode.startsWith("thrown") || mode === "ranged");
+    if (!weapon.ranged) return { max: reach, normal: null };
+    if (asRanged || !weapon.melee) return far;
+    if (mode || !far) return { max: reach, normal: null };
+    // Mode not chosen yet: within reach is a melee swing, beyond it a throw.
+    return { max: Math.max(reach, far.max), normal: far.normal ? Math.max(reach, far.normal) : null };
+  }
+  if (units === "self") return null;
+  if (units === "touch") return { max: 5, normal: null };
+  if (!(units in FEET)) return null;
+  const far = ranged(positive(range.value, units), positive(range.long, units));
+  if (attack === "melee") {
+    const reach = positive(range.reach, units) ?? far?.max;
+    return reach ? { max: reach, normal: null } : null;
+  }
+  return far;
+}
+
+/** Warning code for a target `feet` away, or null. */
+export function rangeCode(spec, feet) {
+  if (!spec || !Number.isFinite(feet)) return null;
+  if (feet > spec.max + 0.01) return "outOfRange";
+  if (spec.normal && feet > spec.normal + 0.01) return "longRange";
+  return null;
 }
 
 /** A stable key for a set of target uuids. */

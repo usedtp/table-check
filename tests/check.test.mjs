@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 // Minimal Foundry mocks.
 const hooks = {};
-const settings = { warnMode: "both", friendlyFire: true, enemyBuffed: true, noTarget: true, tooMany: true, downTarget: true };
+const settings = { warnMode: "both", friendlyFire: true, enemyBuffed: true, noTarget: true, tooMany: true, downTarget: true, outOfRange: true };
 const loggerCalls = [];
 let dialogAnswer = "go";
 let dialogs = 0;
@@ -101,5 +101,23 @@ const msg = rolled(true);
 msg.updateSource = change => { msg.system.targets = change["system.targets"] ?? msg.system.targets; };
 hooks.preCreateChatMessage[0](msg);
 ok(() => assert.deepEqual(msg.system.targets, goblinT, "hook rewrites the targets"));
+
+// Range, edge to edge on a square grid: a 5 ft grid where diagonals cost 1.
+const scene = { grid: { size: 100, distance: 5, units: "ft", isGridless: false, measurePath: ([a, b]) => ({ distance: 5 * Math.max(Math.abs(a.i - b.i), Math.abs(a.j - b.j), Math.abs(a.k - b.k)) }) } };
+const placed = (name, uuid, col, size = 1) => ({ ...tok(name, -1, uuid), parent: scene, _source: { col, size },
+  getOccupiedGridSpaceOffsets: s => Array.from({ length: s.size * s.size }, (_, n) => ({ i: Math.floor(n / s.size), j: s.col + (n % s.size), k: 0 })) });
+const archer = { ...placed("Archer", "T.me", 0, 2), disposition: 1 };
+const shooter = { token: archer, hasPlayerOwner: true };
+const longbow = { uuid: "A.bow", type: "attack", actor: shooter, attack: { type: { value: "ranged" } }, range: {}, target: { affects: { type: "creature" } },
+  item: { name: "Longbow", type: "weapon", system: { attackType: "ranged", properties: new Set(), range: { value: 10, long: 20, reach: null, units: "ft" } } }, validAttackTypes: new Set(["ranged"]) };
+// The 2x2 archer covers columns 0 and 1, so column 3 is 10 ft away, 4 is 15 ft, 6 is 25 ft.
+const got = warningsFor(longbow, shooter, [placed("Near", "T.1", 3), placed("Far", "T.2", 4), placed("Gone", "T.3", 6)], { countKnown: false });
+ok(() => assert.deepEqual(got.map(w => [w.code, w.names.join()]), [["longRange", "Far"], ["outOfRange", "Gone"]]));
+settings.outOfRange = false;
+ok(() => assert.equal(warningsFor(longbow, shooter, [placed("Gone", "T.3", 6)]).length, 0, "setting off"));
+settings.outOfRange = true;
+const failing = { ...placed("Bad", "T.4", 6), getOccupiedGridSpaceOffsets: () => { throw new Error("grid"); } };
+ok(() => assert.equal(warningsFor(longbow, shooter, [failing]).length, 0));
+ok(() => assert.ok(loggerCalls.some(([m]) => m === "range check failed"), "range error logged"));
 
 console.log(`check: ${n} checks passed`);

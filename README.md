@@ -9,6 +9,7 @@ Catches targeting mistakes in dnd5e and lets the GM fix them after the roll.
   - **No target:** an attack, or a spell that needs targets, with nothing targeted. Area spells are skipped.
   - **Too many targets:** more than the spell or feature allows.
   - **Target at 0 HP:** a monster that is already down.
+  - **Target out of range:** beyond reach or range, measured token edge to token edge. Beyond a weapon's normal range is a Disadvantage note only.
 - **Warns the GM on the card.** The same warnings show at the top of the card, GM only, marked "player confirmed" when the player chose Continue.
 - **Retarget.** Click **Retarget** on any usage, attack or damage card. It uses the tokens you have targeted on the map (hover, press T); with nothing targeted it opens a list of the scene's tokens to tick. Every card from that use moves:
   - Hit/Miss is redone against the new AC. The d20 stays.
@@ -32,6 +33,7 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 | Check: No target | on |
 | Check: Too many targets | on |
 | Check: Target at 0 HP | on |
+| Check: Target out of range | on |
 | Retarget after damage or effects were applied | Undo and reapply (or Warn only) |
 | Retarget changes Advantage or Disadvantage | Adjust the roll (or Flag only) |
 | Check dispositions when combat starts | on |
@@ -40,6 +42,9 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 | Effect check on spell and feature cards | on |
 
 ## Limits
+- Range is not checked for area uses (the range is to the point of origin) or Self.
+- A thrown weapon before the roll: the melee or thrown choice is not made yet, so only the throw range is checked. The attack card uses the chosen mode.
+- Features that extend range or remove long-range Disadvantage (for example Sharpshooter, Spell Sniper) are not read.
 - Advantage is checked only for conditions on the target. Other sources (spells, features) are left as rolled.
 - Too many targets is not checked before the roll for upcast spells; it is checked on the card.
 - Effects are reapplied through the card's effects tray; if the card is not in the chat log, the card says to apply them by hand.

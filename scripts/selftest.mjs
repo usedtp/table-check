@@ -18,11 +18,12 @@ const PACK = "dnd5e.equipment24";
 
 export async function suite(t) {
   if (!game.packs.get(PACK)) return t.skip(`${PACK} compendium not found`);
-  const before = { warnMode: game.settings.get(MODULE_ID, "warnMode"), retargetApplied: game.settings.get(MODULE_ID, "retargetApplied"), advantageChange: game.settings.get(MODULE_ID, "advantageChange") };
+  const before = { warnMode: game.settings.get(MODULE_ID, "warnMode"), retargetApplied: game.settings.get(MODULE_ID, "retargetApplied"), advantageChange: game.settings.get(MODULE_ID, "advantageChange"), outOfRange: game.settings.get(MODULE_ID, "outOfRange") };
   // The player prompt would wait for a click; the GM card warning is what the run checks.
   await game.settings.set(MODULE_ID, "warnMode", "gm");
   await game.settings.set(MODULE_ID, "retargetApplied", "undo");
   await game.settings.set(MODULE_ID, "advantageChange", "adjust");
+  await game.settings.set(MODULE_ID, "outOfRange", true);
   const waits = { ...timing };
   ownTest.on = true;
   timing.card = 500;
@@ -82,6 +83,27 @@ async function run(t) {
     if (ui.chat?.element?.isConnected) {
       await t.waitFor(() => document.querySelector(`[data-message-id="${attackCard.id}"] .tchk-bar`), { message: "strip shown in the chat log" });
     }
+  });
+
+  await t.step("a target out of range is flagged: Mace beyond reach, Javelin beyond normal range", async () => {
+    const far = await t.actor({ name: "Test Far Goblin", type: "npc", prototypeToken: { ...proto, disposition: -1 } });
+    // 8 squares to the right of the fighter: 40 ft.
+    const farTok = await t.token(far, { x: 1000, y: 200 });
+    const codes = (act, token, opts) => warningsFor(act, fighter, [token], opts).map(w => w.code).join(",");
+    t.equal(codes(activity(), goblinTok), "", "adjacent target is in reach");
+    t.equal(codes(activity(), farTok), "outOfRange", "Mace at 40 ft");
+    const [javelin] = await t.items(fighter, PACK, ["Javelin"]);
+    const throwing = javelin.system.activities.find(a => a.type === "attack");
+    t.equal(codes(throwing, farTok), "longRange", "Javelin (30/120) at 40 ft");
+    t.equal(codes(throwing, farTok, { attackMode: "oneHanded" }), "outOfRange", "Javelin swung in melee at 40 ft");
+
+    const start = Date.now();
+    t.target(farTok);
+    const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
+    await activity().rollAttack({}, { configure: false }, { data: { system: { origin: used?.message?.id } } });
+    const card = await t.waitFor(() => latest("attack", start), { message: "attack card on the far goblin" });
+    t.equal((card.getFlag(MODULE_ID, "warnings") ?? []).map(w => w.code).join(","), "outOfRange", "warning stored on the card");
+    await card.delete();
   });
 
   await t.step("damage applied to the ally is recorded", async () => {

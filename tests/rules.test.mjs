@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { classify, analyze, side, diffTargets, targetModes, newMode, adjustD20, gapFeet, suggestDisposition, undoHp, saveMultiplier, ADV, DIS, NORMAL } from "../scripts/rules.mjs";
+import { classify, analyze, side, diffTargets, targetModes, newMode, adjustD20, gapFeet, suggestDisposition, undoHp, saveMultiplier, rangeSpec, rangeCode, ADV, DIS, NORMAL } from "../scripts/rules.mjs";
 
 let n = 0;
 const ok = (fn, name) => { fn(); n++; void name; };
@@ -94,5 +94,27 @@ ok(() => { assert.equal(saveMultiplier("half", "success"), 0.5); assert.equal(sa
 const { rank } = await import("../scripts/picker.mjs");
 ok(() => { assert.equal(rank("friendly", "friendly", "allies"), 0); assert.equal(rank("hostile", "friendly", "allies"), 2); assert.equal(rank("neutral", "friendly", "allies"), 1); });
 ok(() => { assert.equal(rank("hostile", "friendly", "enemies"), 0); assert.equal(rank("friendly", "friendly", "enemies"), 2); assert.equal(rank("hostile", null, "enemies"), 1); });
+
+// Range
+const w = (r, melee, rngd) => ({ range: { units: "ft", ...r }, melee, ranged: rngd });
+const mace = { attack: "melee", weapon: w({ reach: 5 }, true, false) };
+const bow = { attack: "ranged", weapon: w({ value: 80, long: 320 }, false, true) };
+const dagger = { attack: "melee", weapon: w({ value: 20, long: 60, reach: 5 }, true, true) };
+const at = (a, feet) => rangeCode(rangeSpec(a), feet);
+ok(() => assert.deepEqual([at(mace, 5), at(mace, 10)], [null, "outOfRange"]));
+ok(() => assert.equal(at({ attack: "melee", weapon: w({ reach: 10 }, true, false) }, 10), null, "Reach weapon"));
+ok(() => assert.deepEqual([80, 85, 320, 325].map(f => at(bow, f)), [null, "longRange", "longRange", "outOfRange"]));
+ok(() => assert.deepEqual([5, 20, 25, 65].map(f => at(dagger, f)), [null, null, "longRange", "outOfRange"]), "thrown, mode unknown");
+ok(() => assert.equal(at({ ...dagger, mode: "oneHanded" }, 15), "outOfRange", "swung"));
+ok(() => assert.equal(at({ ...dagger, mode: "thrown" }, 25), "longRange"));
+ok(() => assert.equal(at({ ...mace, range: { override: true, value: 15, units: "ft" } }, 15), null, "activity reach"));
+ok(() => assert.equal(at({ attack: "melee", weapon: w({ reach: 1.5, units: "m" }, true, false) }, 10), "outOfRange", "metres"));
+const spell = (value, units = "ft") => ({ range: { value, units } });
+ok(() => assert.deepEqual([at(spell(60), 60), at(spell(60), 65)], [null, "outOfRange"]));
+ok(() => assert.deepEqual([at(spell(null, "touch"), 5), at(spell(null, "touch"), 10)], [null, "outOfRange"]));
+ok(() => assert.equal(at({ attack: "melee", range: { units: "touch" } }, 10), "outOfRange", "melee spell attack"));
+for (const none of [spell(null, "self"), spell(null, "spec"), spell(null, "any"), spell(null, ""), spell(null), { ...spell(150), area: true }]) ok(() => assert.equal(rangeSpec(none), null));
+ok(() => assert.equal(codes(analyze(atk, me, [{ ...gob, range: "outOfRange" }, { ...gob, name: "G2", uuid: "t9", range: "outOfRange" }], { tooMany: false })), "outOfRange,outOfRange", "one per target"));
+ok(() => assert.equal(codes(analyze(atk, me, [{ ...gob, range: "longRange" }], { outOfRange: false })), ""));
 
 console.log(`rules: ${n} checks passed`);
