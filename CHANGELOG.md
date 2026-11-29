@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1
+- Token dispositions window: the "Also set each actor's default token" checkbox showed its raw text key. Foundry v14 will not look up a language key named "prototype"; renamed.
+
 ## 0.4.0
 - Token dispositions window: tick rows (or Tick all) and set them all to one side with **Set ticked rows to**. Rows show the token picture, hidden and in combat.
 - New setting: open the window when a scene opens (When something looks wrong, Always, Never). GM only, once per scene per session.

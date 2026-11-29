@@ -135,7 +135,6 @@
       "token": "Token",
       "now": "Now",
       "set": "Set to",
-      "prototype": "Also set each actor's default token, so new tokens come out right",
       "apply": "Apply",
       "cancel": "Cancel",
       "none": "No tokens on this scene.",
@@ -153,7 +152,8 @@
       "bulkSet": "Set",
       "tickAll": "Tick all",
       "hidden": "hidden",
-      "inCombat": "in combat"
+      "inCombat": "in combat",
+      "alsoDefault": "Also set each actor's default token, so new tokens come out right"
     },
     "effects": {
       "title": "Effect not applied",
