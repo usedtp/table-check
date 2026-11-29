@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1
+- Self-test fix: the far test goblin now has hit points, so it no longer also counts as at 0 HP. No change in play.
+
 ## 0.6.0
 - New check: Target out of range (on by default), in the player prompt and the GM card warnings. One warning per target.
 - Ranged and thrown attacks beyond normal range get "Disadvantage: beyond normal range". The roll is not changed.
