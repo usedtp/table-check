@@ -120,4 +120,12 @@ const failing = { ...placed("Bad", "T.4", 6), getOccupiedGridSpaceOffsets: () =>
 ok(() => assert.equal(warningsFor(longbow, shooter, [failing]).length, 0));
 ok(() => assert.ok(loggerCalls.some(([m]) => m === "range check failed"), "range error logged"));
 
+// Foundry v14: a moving token's x and y follow the animation; distance uses where it ends up (_source).
+const { feetBetween } = await import("../scripts/world.mjs");
+const sc = { grid: { size: 100, distance: 5 } };
+const still = { parent: sc, x: 0, y: 0, width: 1, height: 1 };
+const sliding = { parent: sc, x: 300, y: 0, width: 1, height: 1, _source: { x: 100, y: 0, width: 1, height: 1 } };
+ok(() => assert.equal(feetBetween(still, sliding), 5, "adjacent at the end of the move, not 15 ft partway"));
+ok(() => assert.equal(feetBetween(still, { parent: sc, x: 300, y: 0, width: 1, height: 1 }), 15, "plain token without _source"));
+
 console.log(`check: ${n} checks passed`);
