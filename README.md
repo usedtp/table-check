@@ -35,6 +35,7 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 | Retarget after damage or effects were applied | Undo and reapply (or Warn only) |
 | Retarget changes Advantage or Disadvantage | Adjust the roll (or Flag only) |
 | Check dispositions when combat starts | on |
+| Open the disposition list when a scene opens | When something looks wrong (or Always, Never) |
 | GM to-do bar | on |
 | Effect check on spell and feature cards | on |
 

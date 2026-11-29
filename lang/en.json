@@ -53,6 +53,13 @@
       "effectCheck": {
         "name": "Effect check on spell and feature cards",
         "hint": "Under a spell or feature card that creates effects (Rage, Mage Armor, Bless, Shield), say when an effect never reached the creature it is for, or no target was selected, and apply it with one click. Shown to the GM and the player who used it. Moved from Roll Lessons."
+      },
+      "dispositionOnScene": {
+        "name": "Open the disposition list when a scene opens",
+        "hint": "GM only, once per scene per session. When something looks wrong: only if a player-owned token is not Friendly or a combatant is Neutral. Always: every time a scene with tokens opens.",
+        "problems": "When something looks wrong",
+        "always": "Always",
+        "off": "Never"
       }
     },
     "warn": {
@@ -123,8 +130,8 @@
       "noCondition": "no condition on the new target"
     },
     "disp": {
-      "title": "Fix token dispositions",
-      "intro": "Friendly Fire and Enemy buffed use each token's disposition. Rows in bold look wrong; a suggestion is selected. Change anything, then Apply.",
+      "title": "Token dispositions",
+      "intro": "Every token on this scene. Rows in bold look wrong and have a suggestion selected. Change any row, or tick rows and set them all at once, then Apply.",
       "token": "Token",
       "now": "Now",
       "set": "Set to",
@@ -141,7 +148,12 @@
       "why": {
         "playerOwned": "Player-owned, not Friendly",
         "neutralInCombat": "Neutral, in combat"
-      }
+      },
+      "bulk": "Set ticked rows to",
+      "bulkSet": "Set",
+      "tickAll": "Tick all",
+      "hidden": "hidden",
+      "inCombat": "in combat"
     },
     "effects": {
       "title": "Effect not applied",
@@ -192,7 +204,8 @@
       "fixIntro": "Tick the creatures this is for. Your current targets are ticked.",
       "fixOk": "Use with these targets",
       "none": "No creature in combat, in range and in sight. Open Others below.",
-      "others": "Others: out of range, not in this combat, or out of sight ({count})"
+      "others": "Others: out of range, not in this combat, or out of sight ({count})",
+      "dispHint": "GM: change this token's side. Saved at once. To also fix the actor's default token, use Fix token dispositions in the token controls."
     }
   }
 }
