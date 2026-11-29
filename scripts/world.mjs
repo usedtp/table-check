@@ -133,7 +133,8 @@ export function feetBetween(a, b) {
   if (!a || !b || a.parent !== b.parent) return Infinity;
   const size = a.parent?.grid?.size ?? canvas?.grid?.size ?? 100;
   const dist = a.parent?.grid?.distance ?? canvas?.grid?.distance ?? 5;
-  const box = t => ({ x: t.x / size, y: t.y / size, w: t.width ?? 1, h: t.height ?? 1 });
+  // The saved position: on Foundry v14 x and y follow the move animation for a moment.
+  const box = t => { const s = t._source ?? t; return { x: s.x / size, y: s.y / size, w: s.width ?? 1, h: s.height ?? 1 }; };
   return gapFeet(box(a), box(b), dist);
 }
 

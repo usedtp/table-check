@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.2
+- Fix: the target list and the Prone check on Retarget measured from where a token was drawn, not where it ends up. On Foundry v14 a token's position follows its move animation for a moment, so an attack right after a move could list creatures by the wrong distance and give Prone the wrong Advantage or Disadvantage. Both now use the saved position, as the range check already did.
+
 ## 0.6.1
 - Self-test fix: the far test goblin now has hit points, so it no longer also counts as at 0 HP. No change in play.
 

@@ -2,7 +2,7 @@
   "id": "table-check",
   "title": "Table Check",
   "description": "Catches targeting mistakes in dnd5e: Friendly Fire, buffs on enemies, no or too many targets. Warns the player before the roll and the GM on the card. The GM can retarget any card: Hit/Miss, saves, Advantage and applied damage or effects follow the new targets. GM to-do bar for damage and effects never applied, effect check on spell and feature cards, bulk disposition fixer.",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "authors": [
     {
       "name": "Mick Kitor"
