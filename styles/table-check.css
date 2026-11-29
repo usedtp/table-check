@@ -39,3 +39,7 @@
 .tchk-pick-more { margin-top: 6px; }
 .tchk-pick-more summary { cursor: pointer; opacity: 0.8; }
 .tchk-disp-pick { width: auto; height: 22px; font-size: 0.9em; margin-left: 4px; }
+.tchk-bulk { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.tchk-bulk select, .tchk-bulk button { width: auto; }
+.tchk-disp-wrap { max-height: 55vh; overflow-y: auto; }
+.tchk-disp-img { width: 24px; height: 24px; border: none; vertical-align: middle; object-fit: contain; }

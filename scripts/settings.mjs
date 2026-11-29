@@ -17,6 +17,7 @@ export function registerSettings() {
   reg("retargetApplied", { type: String, default: "undo", choices: choices("retargetApplied", ["undo", "warn"]) });
   reg("advantageChange", { type: String, default: "adjust", choices: choices("advantageChange", ["adjust", "flag"]) });
   reg("dispositionOnCombat", { type: Boolean, default: true });
+  reg("dispositionOnScene", { type: String, default: "problems", choices: choices("dispositionOnScene", ["problems", "always", "off"]) });
   reg("gmTodo", { type: Boolean, default: true });
   reg("effectCheck", { type: Boolean, default: true });
 }

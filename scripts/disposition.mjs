@@ -33,15 +33,20 @@ export async function openDialog(scene = canvas?.scene, { onlyProblems = false }
     return `<select name="d-${r.token.id}">${VALUES.map(v => `<option value="${v}"${v === pick ? " selected" : ""}>${esc(dispName(v))}</option>`).join("")}</select>`;
   };
   const body = rows.map(r => `<tr class="${r.suggestion ? "tchk-suggest" : ""}">
-      <td>${esc(r.token.name)}</td><td>${esc(dispName(r.disposition))}</td><td>${select(r)}</td>
+      <td><input type="checkbox" class="tchk-tick" data-token="${r.token.id}"></td>
+      <td><img class="tchk-disp-img" src="${esc(r.token.texture?.src ?? "")}" alt=""> ${esc(r.token.name)}${r.token.hidden ? ` <span class="tchk-dim">(${esc(L("disp.hidden"))})</span>` : ""}${r.inCombat ? ` <span class="tchk-dim">(${esc(L("disp.inCombat"))})</span>` : ""}</td>
+      <td>${esc(dispName(r.disposition))}</td><td>${select(r)}</td>
       <td>${r.suggestion ? esc(L(`disp.why.${r.suggestion.reason}`)) : ""}</td></tr>`).join("");
-  const content = `<p>${esc(L("disp.intro"))}</p>
-    <table class="tchk-disp"><thead><tr><th>${esc(L("disp.token"))}</th><th>${esc(L("disp.now"))}</th><th>${esc(L("disp.set"))}</th><th></th></tr></thead><tbody>${body}</tbody></table>
+  const bulk = `<div class="tchk-bulk">${esc(L("disp.bulk"))}
+      <select class="tchk-bulk-value">${VALUES.map(v => `<option value="${v}">${esc(dispName(v))}</option>`).join("")}</select>
+      <button type="button" class="tchk-bulk-set">${esc(L("disp.bulkSet"))}</button></div>`;
+  const content = `<p>${esc(L("disp.intro"))}</p>${bulk}
+    <div class="tchk-disp-wrap"><table class="tchk-disp"><thead><tr><th><input type="checkbox" class="tchk-tick-all" title="${esc(L("disp.tickAll"))}"></th><th>${esc(L("disp.token"))}</th><th>${esc(L("disp.now"))}</th><th>${esc(L("disp.set"))}</th><th></th></tr></thead><tbody>${body}</tbody></table></div>
     <label class="tchk-check"><input type="checkbox" name="prototype" checked> ${esc(L("disp.prototype"))}</label>`;
 
   const result = await foundry.applications.api.DialogV2.wait({
     window: { title: L("disp.title"), icon: "fa-solid fa-people-arrows" },
-    position: { width: 560 },
+    position: { width: 640 },
     content,
     buttons: [
       { action: "apply", label: L("disp.apply"), icon: "fa-solid fa-check", default: true,
@@ -54,7 +59,21 @@ export async function openDialog(scene = canvas?.scene, { onlyProblems = false }
         } },
       { action: "cancel", label: L("disp.cancel") }
     ],
-    rejectClose: false
+    rejectClose: false,
+    render: (event, dialog) => {
+      const root = dialog?.element ?? event?.target?.element;
+      if (!root?.querySelector) return;
+      const ticks = () => [...root.querySelectorAll("input.tchk-tick")];
+      root.querySelector("input.tchk-tick-all")?.addEventListener("change", ev => { for (const t of ticks()) t.checked = ev.target.checked; });
+      root.querySelector("button.tchk-bulk-set")?.addEventListener("click", ev => {
+        ev.preventDefault();
+        const v = root.querySelector("select.tchk-bulk-value").value;
+        for (const t of ticks().filter(x => x.checked)) {
+          const sel = root.querySelector(`select[name="d-${t.dataset.token}"]`);
+          if (sel) sel.value = v;
+        }
+      });
+    }
   });
   if (!result?.values) return null;
   return apply(scene, rows, result);
@@ -77,7 +96,22 @@ export async function apply(scene, rows, { values, prototype }) {
   return changed.length;
 }
 
+const shownScenes = new Set();
+
 export function registerDisposition() {
+  // A scene is opened: offer the fixer once per scene per session (setting).
+  Hooks.on("canvasReady", canvas => log().guard("disposition check on scene", async () => {
+    const mode = cfg.dispositionOnScene ?? "problems";
+    const scene = canvas?.scene;
+    if (!game.user.isGM || mode === "off" || !scene || shownScenes.has(scene.id)) return;
+    if (/usedtp self-test/.test(scene.name ?? "")) return;
+    shownScenes.add(scene.id);
+    const rows = scan(scene);
+    if (!rows.length) return;
+    if (mode === "problems" && !rows.some(r => r.suggestion)) return;
+    await openDialog(scene);
+  }));
+
   Hooks.on("combatStart", combat => log().guard("disposition check on combat start", async () => {
     if (!game.user.isActiveGM || !cfg.dispositionOnCombat) return;
     const scene = combat.scene ?? canvas?.scene;

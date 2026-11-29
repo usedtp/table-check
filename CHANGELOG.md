@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+- Token dispositions window: tick rows (or Tick all) and set them all to one side with **Set ticked rows to**. Rows show the token picture, hidden and in combat.
+- New setting: open the window when a scene opens (When something looks wrong, Always, Never). GM only, once per scene per session.
+
 ## 0.3.2
 - GM: each row in the target list has a side dropdown (Friendly, Neutral, Hostile, Secret). Changing it updates the token at once.
 
