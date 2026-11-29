@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+- New check: Target out of range (on by default), in the player prompt and the GM card warnings. One warning per target.
+- Ranged and thrown attacks beyond normal range get "Disadvantage: beyond normal range". The roll is not changed.
+- Distance is token edge to token edge, using the scene grid and elevation.
+- Area and Self uses are not checked.
+
 ## 0.5.1
 - Damage or healing rolled after a Retarget now goes to the retargeted creatures. Before, dnd5e used the roller's map targets, so it could land on the selected token.
 - Test Bench: "Retarget from the list" has a step for this.

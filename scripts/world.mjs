@@ -1,4 +1,4 @@
-import { classify, side, gapFeet, targetModes } from "./rules.mjs";
+import { classify, side, gapFeet, targetModes, rangeSpec, toFeet } from "./rules.mjs";
 
 /* Reads Foundry and dnd5e data into the plain shapes rules.mjs works on. */
 
@@ -54,6 +54,58 @@ export function activityKind(activity, { scaling, countKnown = true } = {}) {
     damageTypes,
     effects: activity.effects?.length ?? 0
   });
+}
+
+/** The activity's range in feet (see rangeSpec). `mode` is the attack mode, when known. */
+export function activityRange(activity, mode = null) {
+  const item = activity?.item;
+  const isAttack = activity?.type === "attack";
+  let weapon = null;
+  if (isAttack && item?.type === "weapon") {
+    const types = activity.validAttackTypes ?? item.system.validAttackTypes ?? new Set();
+    const thrown = !!item.system.properties?.has("thr");
+    const rangedOnly = item.system.attackType === "ranged";
+    weapon = { range: item.system.range, melee: !rangedOnly && (types.has("melee") || thrown), ranged: rangedOnly || thrown || types.has("ranged") };
+  }
+  return rangeSpec({
+    area: !!activity?.target?.template?.type,
+    range: activity?.range ?? {},
+    weapon,
+    attack: isAttack ? (activity.attack?.type?.value || "melee") : null,
+    mode
+  });
+}
+
+/**
+ * Feet from one token's edge to another's, measured by the scene's grid (its diagonal rule and elevation count).
+ * Counts from a space next to one creature into the space of the other, so adjacent is 5 ft. null = cannot tell.
+ */
+export function rangeDistance(a, b) {
+  const scene = a?.parent;
+  const grid = scene?.grid;
+  if (!grid || !b || b.parent !== scene) return null;
+  let distance;
+  if (grid.isGridless) {
+    // No spaces to count: the straight gap between the two token boxes.
+    const perUnit = grid.distance / grid.size;
+    const box = t => {
+      const s = t._source ?? t;
+      const w = (s.width ?? 1) * grid.size, h = (s.height ?? 1) * grid.size;
+      const z = s.elevation ?? 0;
+      return [[s.x, s.x + w], [s.y, s.y + h], [z, z + (s.depth ?? s.width ?? 1) * grid.distance]];
+    };
+    const [ax, ay, az] = box(a), [bx, by, bz] = box(b);
+    const gap = (p, q) => Math.max(0, q[0] - p[1], p[0] - q[1]);
+    distance = Math.hypot(gap(ax, bx) * perUnit, gap(ay, by) * perUnit, gap(az, bz));
+  } else {
+    // The saved position, not where an animating token is drawn.
+    const from = a.getOccupiedGridSpaceOffsets?.(a._source) ?? [];
+    const to = b.getOccupiedGridSpaceOffsets?.(b._source) ?? [];
+    if (!from.length || !to.length) return null;
+    distance = Infinity;
+    for (const p of from) for (const q of to) distance = Math.min(distance, grid.measurePath([p, q]).distance);
+  }
+  return toFeet(distance, grid.units);
 }
 
 /** Descriptors in the shape dnd5e stores in message.system.targets. */

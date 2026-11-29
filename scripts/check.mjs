@@ -1,8 +1,8 @@
 import { MODULE_ID, cfg, checksOn, promptPlayers, warnGM } from "./settings.mjs";
 import { log } from "./diag.mjs";
-import { analyze, targetKey } from "./rules.mjs";
+import { analyze, targetKey, rangeCode } from "./rules.mjs";
 import { pickTokens, setTargets, relevantFor } from "./picker.mjs";
-import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor, feetBetween } from "./world.mjs";
+import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor, feetBetween, activityRange, rangeDistance } from "./world.mjs";
 
 /*
  * Target warnings.
@@ -17,14 +17,24 @@ const bypass = new Map(); // activity uuid -> { key, until }
 export const warningText = w => L(`warn.${w.code}`, { names: w.names.join(", "), count: w.count ?? "", have: w.have ?? "" });
 
 /** Warnings for an activity used by an actor against target tokens. */
-export function warningsFor(activity, actor, targetTokens, { from = null, scaling, countKnown = true } = {}) {
+export function warningsFor(activity, actor, targetTokens, { from = null, scaling, countKnown = true, attackMode = null } = {}) {
   const kind = activityKind(activity, { scaling, countKnown });
   if (!kind) return [];
   const src = from ?? sourceToken(actor);
   const source = tokenInfo(src, actor);
   if (!src) source.side = actor?.hasPlayerOwner ? "friendly" : "hostile";
   const targets = targetTokens.map(t => tokenInfo(docOf(t)));
-  return analyze(kind, source, targets, checksOn());
+  const checks = checksOn();
+  if (src && checks.outOfRange) {
+    // A failure here must not lose the other warnings.
+    try {
+      const spec = activityRange(activity, attackMode);
+      if (spec) targetTokens.forEach((t, i) => { targets[i].range = rangeCode(spec, rangeDistance(src, docOf(t))); });
+    } catch (err) {
+      log().error("range check failed", err, { activity: activity.uuid });
+    }
+  }
+  return analyze(kind, source, targets, checks);
 }
 
 function confirmedRecently(activity, key) {
@@ -194,7 +204,7 @@ export function cardFlags(message) {
       warnings = [{ code: "damageDiffers", names: tokens.map(t => t.name) }];
     }
   }
-  warnings ??= warningsFor(activity, actor, tokens, { from: speaker, scaling: message.system?.scaling });
+  warnings ??= warningsFor(activity, actor, tokens, { from: speaker, scaling: message.system?.scaling, attackMode: message.type === "attack" ? message.system?.mode : null });
   if (!warnings.length) return null;
   const b = bypass.get(activity.uuid);
   const confirmed = !!b?.confirmed && b.key === targetKey(uuids) && b.until > Date.now();

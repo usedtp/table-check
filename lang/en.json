@@ -30,6 +30,10 @@
         "name": "Check: Target at 0 HP",
         "hint": "An attack or harmful spell aimed at a monster that is already at 0 HP."
       },
+      "outOfRange": {
+        "name": "Check: Target out of range",
+        "hint": "A target beyond the weapon's, spell's or feature's reach or range, measured token edge to token edge. A ranged or thrown attack beyond normal range gets a Disadvantage note; the roll is not changed. Area and Self uses are skipped."
+      },
       "retargetApplied": {
         "name": "Retarget after damage or effects were applied",
         "hint": "Undo: Retarget removes the damage, healing and effects the wrong creatures got and applies them to the new targets. Warn only: nothing applied is changed; the card says what to fix.",
@@ -70,6 +74,8 @@
       "noTargetAttack": "No target: Hit or Miss and damage cannot be applied.",
       "noTargetBuff": "No target: the effect will not reach anyone.",
       "tooMany": "Too many targets: {have} targeted, allows {count}.",
+      "outOfRange": "Out of range: {names}.",
+      "longRange": "Disadvantage: beyond normal range: {names}.",
       "damageDiffers": "Damage targets differ from the attack's targets: {names}.",
       "noTargetSave": "No target: no one is asked to save, and damage cannot be applied."
     },
