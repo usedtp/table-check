@@ -107,6 +107,14 @@ async function run(t) {
     t.equal(game.messages.get(attackCard.id).system.targets[0].ac, 5, "goblin AC on the attack card");
     t.equal((game.messages.get(attackCard.id).getFlag(MODULE_ID, "warnings") ?? []).length, 0, "warning cleared");
     t.equal(entriesFor(ally, [damageCard.id]).length, 0, "ally ledger cleared");
+
+    // Damage rolled after the retarget, with nothing targeted, still goes to the goblin.
+    for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
+    const later = Date.now();
+    await activity().rollDamage({}, { configure: false }, { data: { system: { origin: attackCard._source.system.origin } } });
+    const again = await t.waitFor(() => latest("damage", later), { message: "damage card after retarget" });
+    t.equal(again.system.targets.map(d => d.name).join(","), "Test Goblin", "later damage follows the retarget");
+    await again.delete();
   });
 
   await t.step("a Prone goblin next to the attacker turns a normal attack into Advantage, first d20 kept", async () => {

@@ -83,6 +83,16 @@ export const scenarios = [
         id: "pick", instruction: "On the attack card click Retarget. Tick Test Goblin, click Retarget, then confirm.",
         expected: "A list of tokens opens. Afterwards the attack card targets Test Goblin and shows Hit or Miss.", prepare: unTargeted,
         check: (data, h) => result(names(last(h, "attack")) === "Test Goblin", `Attack card targets ${names(last(h, "attack")) || "nothing"}.`)
+      },
+      {
+        id: "damage-after", instruction: "Do not target anything. Click Damage on the Mace card and roll. Then apply the damage from the damage card. If the attack missed, press Skip.",
+        expected: "The damage card targets Test Goblin. Only Test Goblin loses hit points.", prepare: unTargeted,
+        check: (data, h) => {
+          const card = last(h, "damage");
+          const fighter = data.fighter.system.attributes.hp.value;
+          const goblin = data.goblin.system.attributes.hp.value;
+          return result(names(card) === "Test Goblin" && fighter === 30 && goblin < 50, `Damage card targets ${names(card) || "nothing"}. Fighter ${fighter}/30 HP, goblin ${goblin}/50 HP.`);
+        }
       }
     ]
   }

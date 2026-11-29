@@ -98,6 +98,21 @@ function gate(activity, rerun) {
 /** The real activity on the actor's item (hooks get a clone). */
 const realActivity = activity => fromUuidSync(activity.uuid, { strict: false }) ?? activity;
 
+/*
+ * dnd5e gives a damage or healing roll the roller's current map targets, not the card's. Once the GM has retargeted
+ * a use, later rolls from it must follow the card instead. Returns the targets to use, or null to leave them.
+ */
+export function retargetedTargets(message) {
+  if (message.type !== "damage" && message.type !== "healing") return null;
+  const origin = message.system?.origin;
+  if (!origin?.getAssociatedRolls) return null;
+  const rolls = [...origin.getAssociatedRolls()].filter(m => m.id !== message.id);
+  if (![origin, ...rolls].some(m => m.getFlag?.(MODULE_ID, "retarget"))) return null;
+  const source = rolls.filter(m => m.type === "attack").at(-1) ?? origin;
+  const targets = source.system?.targets ?? [];
+  return targets.length ? targets.map(d => d.toObject?.() ?? { ...d }) : null;
+}
+
 export function registerChecks() {
   // Must return false synchronously to stop the use, so no guard here.
   Hooks.on("dnd5e.preUseActivity", (activity, usageConfig, dialogConfig, messageConfig) => {
@@ -129,6 +144,13 @@ export function registerChecks() {
 
   // Store warnings on the card as it is made, in the browser that makes it.
   Hooks.on("preCreateChatMessage", (message) => {
+    // First, so the warnings below are worked out against the corrected targets.
+    try {
+      const targets = retargetedTargets(message);
+      if (targets) message.updateSource({ "system.targets": targets });
+    } catch (err) {
+      log().error("keeping retargeted targets failed", err, { type: message?.type });
+    }
     try {
       if (!warnGM() || !CARD_TYPES.has(message.type)) return;
       const flags = cardFlags(message);

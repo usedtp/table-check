@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Damage or healing rolled after a Retarget now goes to the retargeted creatures. Before, dnd5e used the roller's map targets, so it could land on the selected token.
+- Test Bench: "Retarget from the list" has a step for this.
+
 ## 0.5.0
 - Three guided scenarios for usedtp Test Bench (optional): Friendly Fire prompt, Retarget from the map, Retarget from the list.
 - Creatures made by a Table Check scenario are checked like real ones.
