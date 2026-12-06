@@ -157,7 +157,7 @@ ok(() => assert.equal(feetBetween(still, { parent: sc, x: 300, y: 0, width: 1, h
   await run(null, true, [["a", true], ["b", false]]);
   ok(() => assert.ok(rowText("a").includes("Skeleton 1, 5 ft") && rowText("b").includes("Skeleton 2, 30 ft") && rowText("c").includes("Goblin") && !rowText("c").includes(" ft"), `labels per token: ${html}`));
   ok(() => assert.ok(html.indexOf('data-token="c"') < html.indexOf('data-token="a"'), "list is name sorted (Goblin first) while numbers follow scene order"));
-  ok(() => assert.deepEqual(calls.filter(c => c[0] === "icon"), [["icon", "a", true], ["icon", "b", false], ["icon", "a", false], ["icon", "b", true], ["icon", "c", false]], `cancel: ticks then back to the start set (only b): ${JSON.stringify(calls)}`));
+  ok(() => assert.deepEqual(calls.filter(c => c[0] === "icon"), [["icon", "a", true], ["icon", "b", false], ["icon", "c", false], ["icon", "a", false], ["icon", "b", true]], `cancel: ticks, then restore in list order (c, a, b), back to the start set (only b): ${JSON.stringify(calls)}`));
   ok(() => assert.equal(calls.filter(c => c[0] === "out").length, 5, "cancel: hover cleared on every token (2 pointerleave + 3 close)"));
   const res = await run(["a"], true, [["a", true]]);
   ok(() => assert.deepEqual(calls.filter(c => c[0] === "icon"), [["icon", "a", true]], `OK keeps the ticked icon, no restore: ${JSON.stringify(calls)}`));
