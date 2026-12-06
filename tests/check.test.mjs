@@ -128,4 +128,44 @@ const sliding = { parent: sc, x: 300, y: 0, width: 1, height: 1, _source: { x: 1
 ok(() => assert.equal(feetBetween(still, sliding), 5, "adjacent at the end of the move, not 15 ft partway"));
 ok(() => assert.equal(feetBetween(still, { parent: sc, x: 300, y: 0, width: 1, height: 1 }), 15, "plain token without _source"));
 
+// B81: pickTokens wiring (fake dialog, fake scene). Starting targets: only T.b.
+{
+  const { pickTokens } = await import("../scripts/picker.mjs");
+  const calls = [];
+  const mk = (id, name, hp = 5) => ({ id, uuid: `T.${id}`, name, disposition: -1, hidden: false, actor: { system: { attributes: { hp: { value: hp } } } }, texture: { src: "" },
+    object: { isVisible: true, setTarget: on => calls.push(["icon", id, on]), _onHoverIn: () => calls.push(["in", id]), _onHoverOut: () => calls.push(["out", id]) } });
+  // Scene order a, b, c; name order puts Goblin first.
+  const toks = [mk("a", "Skeleton"), mk("b", "Skeleton"), mk("c", "Goblin")];
+  const scene = { tokens: Object.assign([...toks], { get: id => toks.find(t => t.id === id) }) };
+  const realWait = globalThis.foundry.applications.api.DialogV2.wait;
+  let html = "";
+  const run = async (answer, live, ticks) => {
+    calls.length = 0;
+    globalThis.foundry.applications.api.DialogV2.wait = async opts => {
+      html = opts.content;
+      const handlers = {};
+      const labels = toks.map(t => ({ dataset: { token: t.id }, addEventListener: (ev, fn) => { handlers[`${t.id}:${ev}`] = fn; }, querySelector: () => ({ addEventListener: (ev, fn) => { handlers[`${t.id}:box`] = fn; } }) }));
+      opts.render?.({}, { element: { querySelectorAll: sel => (sel === "label.tchk-pick" ? labels : []) } });
+      for (const [id, checked] of ticks) { handlers[`${id}:pointerenter`]?.(); handlers[`${id}:box`]?.({ target: { checked } }); handlers[`${id}:pointerleave`]?.(); }
+      return answer;
+    };
+    const res = await pickTokens({ scene, ticked: new Set(["T.b"]), title: "t", intro: "i", okLabel: "ok", live, distanceOf: t => (t.id === "a" ? 5 : t.id === "b" ? 30.4 : null) });
+    globalThis.foundry.applications.api.DialogV2.wait = realWait;
+    return res;
+  };
+  const rowText = id => (html.match(new RegExp(`data-token="${id}">[\\s\\S]*?</label>`)) ?? [""])[0];
+  ok(() => { /* labels follow the token, not the sorted position */ });
+  await run(null, true, [["a", true], ["b", false]]);
+  ok(() => assert.ok(rowText("a").includes("Skeleton 1, 5 ft") && rowText("b").includes("Skeleton 2, 30 ft") && rowText("c").includes("Goblin") && !rowText("c").includes(" ft"), `labels per token: ${html}`));
+  ok(() => assert.ok(html.indexOf('data-token="c"') < html.indexOf('data-token="a"'), "list is name sorted (Goblin first) while numbers follow scene order"));
+  ok(() => assert.deepEqual(calls.filter(c => c[0] === "icon"), [["icon", "a", true], ["icon", "b", false], ["icon", "a", false], ["icon", "b", true], ["icon", "c", false]], `cancel: ticks then back to the start set (only b): ${JSON.stringify(calls)}`));
+  ok(() => assert.equal(calls.filter(c => c[0] === "out").length, 5, "cancel: hover cleared on every token (2 pointerleave + 3 close)"));
+  const res = await run(["a"], true, [["a", true]]);
+  ok(() => assert.deepEqual(calls.filter(c => c[0] === "icon"), [["icon", "a", true]], `OK keeps the ticked icon, no restore: ${JSON.stringify(calls)}`));
+  ok(() => assert.deepEqual(res.map(t => t.id), ["a"]));
+  ok(() => assert.deepEqual(calls.filter(c => c[0] === "out").map(c => c[1]).sort(), ["a", "a", "b", "c"], "OK: hover cleared on every token"));
+  await run(null, false, [["a", true]]);
+  ok(() => assert.deepEqual(calls, [], `live false: no icon or hover call: ${JSON.stringify(calls)}`));
+}
+
 console.log(`check: ${n} checks passed`);

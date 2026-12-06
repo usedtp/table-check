@@ -36,6 +36,9 @@ export function labelTokens(entries) {
   return out;
 }
 
+/** Whole feet for the list label; null when the distance is unknown (no "ft" shown). */
+export const roundFeet = f => (Number.isFinite(f) ? Math.round(f) : null);
+
 /** Show or hide the target icon on one token (the picker does this as boxes are ticked). */
 export function setTargetIcon(doc, on) {
   doc?.object?.setTarget?.(!!on, { releaseOthers: false });

@@ -96,7 +96,7 @@ ok(() => { assert.equal(rank("friendly", "friendly", "allies"), 0); assert.equal
 ok(() => { assert.equal(rank("hostile", "friendly", "enemies"), 0); assert.equal(rank("friendly", "friendly", "enemies"), 2); assert.equal(rank("hostile", null, "enemies"), 1); });
 
 // B81: picker labels and live target icon
-const { labelTokens, setTargetIcon, restoreTargetIcons, hoverToken } = await import("../scripts/picker.mjs");
+const { roundFeet, labelTokens, setTargetIcon, restoreTargetIcons, hoverToken } = await import("../scripts/picker.mjs");
 ok(() => assert.equal(labelTokens([{ id: "a", name: "Goblin" }]).get("a"), "Goblin"), "unique name stays plain");
 ok(() => assert.equal(labelTokens([{ id: "a", name: "Goblin", feet: 15 }]).get("a"), "Goblin, 15 ft"), "distance added when known");
 {
@@ -118,7 +118,10 @@ const mkTok = (uuid, calls) => ({ uuid, object: { setTarget: (on, o) => calls.pu
   const c3 = [];
   hoverToken(mkTok("T.1", c3), true); hoverToken(mkTok("T.1", c3), false); hoverToken({ uuid: "x" }, true);
   ok(() => assert.deepEqual(c3.map(c => c[1]), ["in", "out"]), "hover highlights on the map, no token object is a no-op");
+  ok(() => assert.deepEqual(c3[0][2], { hoverOutOthers: false }), "hover keeps other highlights");
 }
+
+ok(() => assert.deepEqual([roundFeet(14.6), roundFeet(NaN), roundFeet(Infinity), roundFeet(undefined)], [15, null, null, null]), "feet rounded, unknown gives null");
 
 // Range
 const w = (r, melee, rngd) => ({ range: { units: "ft", ...r }, melee, ranged: rngd });
