@@ -130,7 +130,7 @@ ok(() => assert.equal(feetBetween(still, { parent: sc, x: 300, y: 0, width: 1, h
 
 // B81: pickTokens wiring (fake dialog, fake scene). Starting targets: only T.b.
 {
-  const { pickTokens } = await import("../scripts/picker.mjs");
+  const { pickTokens, roundFeet } = await import("../scripts/picker.mjs");
   const calls = [];
   const mk = (id, name, hp = 5) => ({ id, uuid: `T.${id}`, name, disposition: -1, hidden: false, actor: { system: { attributes: { hp: { value: hp } } } }, texture: { src: "" },
     object: { isVisible: true, setTarget: on => calls.push(["icon", id, on]), _onHoverIn: () => calls.push(["in", id]), _onHoverOut: () => calls.push(["out", id]) } });
@@ -149,12 +149,11 @@ ok(() => assert.equal(feetBetween(still, { parent: sc, x: 300, y: 0, width: 1, h
       for (const [id, checked] of ticks) { handlers[`${id}:pointerenter`]?.(); handlers[`${id}:box`]?.({ target: { checked } }); handlers[`${id}:pointerleave`]?.(); }
       return answer;
     };
-    const res = await pickTokens({ scene, ticked: new Set(["T.b"]), title: "t", intro: "i", okLabel: "ok", live, distanceOf: t => (t.id === "a" ? 5 : t.id === "b" ? 30.4 : null) });
+    const res = await pickTokens({ scene, ticked: new Set(["T.b"]), title: "t", intro: "i", okLabel: "ok", live, distanceOf: t => roundFeet(t.id === "a" ? 5 : t.id === "b" ? 30.4 : NaN) });
     globalThis.foundry.applications.api.DialogV2.wait = realWait;
     return res;
   };
   const rowText = id => (html.match(new RegExp(`data-token="${id}">[\\s\\S]*?</label>`)) ?? [""])[0];
-  ok(() => { /* labels follow the token, not the sorted position */ });
   await run(null, true, [["a", true], ["b", false]]);
   ok(() => assert.ok(rowText("a").includes("Skeleton 1, 5 ft") && rowText("b").includes("Skeleton 2, 30 ft") && rowText("c").includes("Goblin") && !rowText("c").includes(" ft"), `labels per token: ${html}`));
   ok(() => assert.ok(html.indexOf('data-token="c"') < html.indexOf('data-token="a"'), "list is name sorted (Goblin first) while numbers follow scene order"));
