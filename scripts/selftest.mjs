@@ -3,7 +3,8 @@ import { warningsFor } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
 import { entriesFor } from "./ledger.mjs";
 import { scan, apply } from "./disposition.mjs";
-import { ownTest } from "./world.mjs";
+import { ownTest, feetBetween } from "./world.mjs";
+import { pickTokens, roundFeet } from "./picker.mjs";
 import { timing, listItems } from "./todo.mjs";
 import { checkCard, apply as applyEffects } from "./effects.mjs";
 
@@ -195,6 +196,37 @@ async function run(t) {
     t.ok(c?.noTargets, "no target found");
     await applyEffects(card, [ally]);
     await t.waitFor(() => ally.effects.some(e => /bless/i.test(e.name)), { message: "Bless on the ally" });
+  });
+
+  await t.step("Fix targets list: same names numbered with distance, tick shows the target icon, hover highlights, cancel restores", async () => {
+    // asserts: scripts/picker.mjs:25 (labelTokens), :43 (setTargetIcon), :48 (restoreTargetIcons), :53 (hoverToken)
+    const goblin2Tok = await t.token(goblin, { x: 400, y: 300 });
+    for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
+    t.target(allyTok);
+    const startIds = [...game.user.targets].map(x => x.id).sort();
+    const pending = pickTokens({ scene: goblinTok.parent, ticked: new Set([allyTok.uuid]), live: true, title: "B81", intro: "B81", okLabel: "OK",
+      distanceOf: tk => roundFeet(feetBetween(fighterTok, tk)) });
+    const list = await t.waitFor(() => document.querySelector(".tchk-pick-list"), { message: "Fix targets list open" });
+    const row = tk => list.querySelector(`label.tchk-pick[data-token="${tk.id}"]`);
+    const rowA = row(goblinTok)?.textContent.replace(/\s+/g, " ") ?? "";
+    const rowB = row(goblin2Tok)?.textContent.replace(/\s+/g, " ") ?? "";
+    t.ok(/Test Goblin [12], \d+ ft/.test(rowA) && /Test Goblin [12], \d+ ft/.test(rowB) && rowA.match(/Test Goblin \d/)[0] !== rowB.match(/Test Goblin \d/)[0], `two goblins numbered apart with distance (got "${rowA}" and "${rowB}")`);
+    const box = row(goblinTok).querySelector("input[type=checkbox]");
+    t.ok(box.offsetParent, "tick box is visible");
+    box.click();
+    await t.waitFor(() => game.user.targets.has(goblinTok.object), { message: "target icon on the ticked goblin" });
+    t.ok(game.user.targets.has(allyTok.object), "the starting target keeps its icon");
+    row(goblin2Tok).dispatchEvent(new PointerEvent("pointerenter"));
+    t.equal(!!goblin2Tok.object.hover, true, "hovered row highlights its token");
+    row(goblin2Tok).dispatchEvent(new PointerEvent("pointerleave"));
+    t.equal(!!goblin2Tok.object.hover, false, "highlight gone when the pointer leaves");
+    const cancelBtn = list.closest(".application, dialog")?.querySelector('[data-action="cancel"]');
+    t.ok(cancelBtn?.offsetParent, "Cancel button is visible");
+    cancelBtn?.click();
+    const res = await pending;
+    t.equal(res, null, "cancel returns null");
+    t.equal([...game.user.targets].map(x => x.id).sort().join(), startIds.join(), "cancel puts the target icons back to the starting set");
+    for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
   });
 
   void fighterTok;
