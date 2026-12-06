@@ -66,6 +66,8 @@ async function fixTargets(activity, kind) {
     prefer: kind?.beneficial ? "allies" : kind?.harmful ? "enemies" : null,
     sourceSide: src ? tokenInfo(src, activity.actor).side : (activity.actor?.hasPlayerOwner ? "friendly" : "hostile"),
     limit: kind?.count ?? null,
+    live: true,
+    distanceOf: src ? tk => { const f = feetBetween(src, tk); return Number.isFinite(f) ? Math.round(f) : null; } : null,
     relevant: src ? relevantFor(src, activity, feetBetween) : null,
     title: L("pick.fixTitle", { name: activity.item?.name ?? activity.name }),
     intro: L("pick.fixIntro"),
