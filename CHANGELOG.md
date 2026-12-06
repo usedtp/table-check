@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.3
+- The Fix targets list (shown when you attack or cast with the wrong or no target) now tells creatures with the same name apart: "Skeleton 1", "Skeleton 2", and so on, each with its distance in feet. Ticking a box puts the target icon on that creature on the map at once, and moving the pointer over a row highlights it. Cancel puts your original targets back.
+
 ## 0.6.2
 - Fix: the target list and the Prone check on Retarget measured from where a token was drawn, not where it ends up. On Foundry v14 a token's position follows its move animation for a moment, so an attack right after a move could list creatures by the wrong distance and give Prone the wrong Advantage or Disadvantage. Both now use the saved position, as the range check already did.
 

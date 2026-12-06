@@ -95,6 +95,34 @@ const { rank } = await import("../scripts/picker.mjs");
 ok(() => { assert.equal(rank("friendly", "friendly", "allies"), 0); assert.equal(rank("hostile", "friendly", "allies"), 2); assert.equal(rank("neutral", "friendly", "allies"), 1); });
 ok(() => { assert.equal(rank("hostile", "friendly", "enemies"), 0); assert.equal(rank("friendly", "friendly", "enemies"), 2); assert.equal(rank("hostile", null, "enemies"), 1); });
 
+// B81: picker labels and live target icon
+const { roundFeet, labelTokens, setTargetIcon, restoreTargetIcons, hoverToken } = await import("../scripts/picker.mjs");
+ok(() => assert.equal(labelTokens([{ id: "a", name: "Goblin" }]).get("a"), "Goblin"), "unique name stays plain");
+ok(() => assert.equal(labelTokens([{ id: "a", name: "Goblin", feet: 15 }]).get("a"), "Goblin, 15 ft"), "distance added when known");
+{
+  const m = labelTokens(["s1", "s2", "s3", "s4"].map(id => ({ id, name: "Skeleton" })));
+  ok(() => assert.deepEqual([...m.values()], ["Skeleton 1", "Skeleton 2", "Skeleton 3", "Skeleton 4"]), "same name numbered in the order given");
+  const m2 = labelTokens([{ id: "s1", name: "Skeleton", feet: 5 }, { id: "g", name: "Goblin" }, { id: "s2", name: "Skeleton", feet: 30 }]);
+  ok(() => assert.deepEqual([m2.get("s1"), m2.get("g"), m2.get("s2")], ["Skeleton 1, 5 ft", "Goblin", "Skeleton 2, 30 ft"]), "numbers only the repeated name, with distance");
+}
+const mkTok = (uuid, calls) => ({ uuid, object: { setTarget: (on, o) => calls.push([uuid, on, o]), _onHoverIn: (e, o) => calls.push([uuid, "in", o]), _onHoverOut: () => calls.push([uuid, "out"]) } });
+{
+  const calls = [];
+  setTargetIcon(mkTok("T.1", calls), true);
+  setTargetIcon(mkTok("T.2", calls), false);
+  ok(() => assert.deepEqual(calls, [["T.1", true, { releaseOthers: false }], ["T.2", false, { releaseOthers: false }]]), "ticking sets only that token's target icon");
+  const c2 = [];
+  const docs = [mkTok("T.1", c2), mkTok("T.2", c2), mkTok("T.3", c2)];
+  restoreTargetIcons(docs, new Set(["T.2"]));
+  ok(() => assert.deepEqual(c2.map(c => [c[0], c[1]]), [["T.1", false], ["T.2", true], ["T.3", false]]), "cancel puts every target icon back to the starting set");
+  const c3 = [];
+  hoverToken(mkTok("T.1", c3), true); hoverToken(mkTok("T.1", c3), false); hoverToken({ uuid: "x" }, true);
+  ok(() => assert.deepEqual(c3.map(c => c[1]), ["in", "out"]), "hover highlights on the map, no token object is a no-op");
+  ok(() => assert.deepEqual(c3[0][2], { hoverOutOthers: false }), "hover keeps other highlights");
+}
+
+ok(() => assert.deepEqual([roundFeet(14.6), roundFeet(NaN), roundFeet(Infinity), roundFeet(undefined)], [15, null, null, null]), "feet rounded, unknown gives null");
+
 // Range
 const w = (r, melee, rngd) => ({ range: { units: "ft", ...r }, melee, ranged: rngd });
 const mace = { attack: "melee", weapon: w({ reach: 5 }, true, false) };
