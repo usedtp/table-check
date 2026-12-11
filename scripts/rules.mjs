@@ -123,6 +123,22 @@ export function rangeSpec({ area = false, range = {}, weapon = null, attack = nu
   return far;
 }
 
+/* Conditions that include Incapacitated (2024 PHB), and dead: such a creature imposes no close-combat Disadvantage. */
+export const INCAPACITATED = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious", "dead"];
+
+/**
+ * Ranged Attacks in Close Combat (2024 PHB): Disadvantage when an enemy within 5 ft is not Incapacitated.
+ * @param {string} sourceSide
+ * @param {Array<{name, side, hp, statuses, feet}>} others  creatures on the scene, not the attacker
+ * @returns {string[]}  names of the enemies that impose it
+ */
+export function closeCombat(sourceSide, others) {
+  return others.filter(o => opposite(sourceSide, o.side)
+    && !(Number.isFinite(o.hp) && o.hp <= 0)
+    && !INCAPACITATED.some(s => o.statuses?.has?.(s))
+    && Number.isFinite(o.feet) && o.feet <= 5.01).map(o => o.name);
+}
+
 /** Warning code for a target `feet` away, or null. */
 export function rangeCode(spec, feet) {
   if (!spec || !Number.isFinite(feet)) return null;

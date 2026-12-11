@@ -1,7 +1,8 @@
 /*
  * Guided scenarios for usedtp Test Bench. They build a test fight; the GM does the clicks and judges each step.
  */
-const MODULE_ID = "table-check";
+import { MODULE_ID } from "./settings.mjs";
+
 const PACK = "dnd5e.equipment24";
 
 const SETTINGS = [
