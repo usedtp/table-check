@@ -2,7 +2,7 @@ import { MODULE_ID, cfg, checksOn, promptPlayers, warnGM } from "./settings.mjs"
 import { log } from "./diag.mjs";
 import { analyze, targetKey, rangeCode } from "./rules.mjs";
 import { pickTokens, setTargets, relevantFor, roundFeet } from "./picker.mjs";
-import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor, feetBetween, activityRange, rangeDistance } from "./world.mjs";
+import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor, activityRange, rangeDistance } from "./world.mjs";
 
 /*
  * Target warnings.
@@ -67,8 +67,8 @@ async function fixTargets(activity, kind) {
     sourceSide: src ? tokenInfo(src, activity.actor).side : (activity.actor?.hasPlayerOwner ? "friendly" : "hostile"),
     limit: kind?.count ?? null,
     live: true,
-    distanceOf: src ? tk => roundFeet(feetBetween(src, tk)) : null,
-    relevant: src ? relevantFor(src, activity, feetBetween) : null,
+    distanceOf: src ? tk => roundFeet(rangeDistance(src, tk)) : null,
+    relevant: src ? relevantFor(src, activity, rangeDistance) : null,
     title: L("pick.fixTitle", { name: activity.item?.name ?? activity.name }),
     intro: L("pick.fixIntro"),
     okLabel: L("pick.fixOk")

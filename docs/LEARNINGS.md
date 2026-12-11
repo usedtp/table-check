@@ -19,3 +19,10 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 ## Target list (0.7.1)
 - Players' Fix targets list goes through `listable` and `shownDisposition` in picker.mjs: Secret shows as Hostile, and a player lists only tokens with `object.isVisible === true` (a token on an unviewed scene has no object). `side()` in rules.mjs already counts Secret as hostile, so warnings and sorting need no change. (2026-12-11, tests/picker.test.mjs)
 - table-check shows no AC or DC to players itself; the AC in target descriptors is dnd5e's own shape and dnd5e decides what its card shows. (2026-12-11, grep)
+
+## Retarget (0.8.0)
+- Order in `retarget()`: work out every card update, write cards, then undo HP and effects, then reapply, then warnings. Any throw is caught, a "failed" note and `record.failed = step` go on the card, then the error is rethrown for `log().guard`. Keep new write steps inside that try. (2026-12-11, tests/retarget.test.mjs)
+- `undoHp` caps HP at `max + tempmax` only when `current.max` is given; ledger.mjs passes dnd5e `hp.max` (without tempmax). (2026-12-11)
+- `targetModes(statuses, null)` treats null as within 5 ft (`null <= 5` is true). `modesAgainst` passes `rangeDistance(...) ?? Infinity`; never hand it a raw rangeDistance result. (2026-12-11, bug found while removing feetBetween)
+- `feetBetween` and `gapFeet` are gone; use `rangeDistance` (world.mjs). picker `relevantFor` takes the distance function and keeps tokens whose distance is null. (2026-12-11)
+- The old diag.mjs caches the first logger it finds for the whole process, so a Node test file that calls setup() twice logs into the first env. Replaced by the template in item 12; until then do not assert on env.logged after the first test. (2026-12-11)

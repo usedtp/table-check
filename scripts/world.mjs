@@ -1,4 +1,4 @@
-import { classify, side, gapFeet, targetModes, rangeSpec, toFeet } from "./rules.mjs";
+import { classify, side, targetModes, rangeSpec, toFeet } from "./rules.mjs";
 
 /* Reads Foundry and dnd5e data into the plain shapes rules.mjs works on. */
 
@@ -129,18 +129,13 @@ export function resolveDescriptor(d) {
   return { token: actor?.getActiveTokens?.(true, true)?.[0] ?? null, actor };
 }
 
-export function feetBetween(a, b) {
-  if (!a || !b || a.parent !== b.parent) return Infinity;
-  const size = a.parent?.grid?.size ?? canvas?.grid?.size ?? 100;
-  const dist = a.parent?.grid?.distance ?? canvas?.grid?.distance ?? 5;
-  // The saved position: on Foundry v14 x and y follow the move animation for a moment.
-  const box = t => { const s = t._source ?? t; return { x: s.x / size, y: s.y / size, w: s.width ?? 1, h: s.height ?? 1 }; };
-  return gapFeet(box(a), box(b), dist);
-}
-
+/**
+ * Advantage and auto-crit modes the attacker gets against the target. Distance is rangeDistance (grid rule and
+ * elevation); unknown counts as farther than 5 ft, so a guess never grants Advantage or a Critical Hit.
+ */
 export function modesAgainst(attackerToken, targetToken) {
   const statuses = targetToken?.actor?.statuses ?? new Set();
-  return targetModes(statuses, feetBetween(attackerToken, targetToken));
+  return targetModes(statuses, rangeDistance(attackerToken, targetToken) ?? Infinity);
 }
 
 export const gmIds = () => game.users.filter(u => u.isGM).map(u => u.id);

@@ -213,15 +213,6 @@ export function adjustD20(results, mode, extra = null) {
   return { needsExtra: false, results: pair.map((r, i) => (i === keepIndex ? { result: r, active: true } : { result: r, active: false, discarded: true })) };
 }
 
-/** Feet between two tokens on a square grid, edge to edge. Adjacent = one grid step. */
-export function gapFeet(a, b, gridDistance = 5) {
-  // a, b: { x, y, w, h } in grid units (top-left corner and size).
-  const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
-  const gx = Math.max(0, Math.abs(ax - bx) - (a.w + b.w) / 2);
-  const gy = Math.max(0, Math.abs(ay - by) - (a.h + b.h) / 2);
-  return (Math.max(Math.round(gx), Math.round(gy)) + 1) * gridDistance;
-}
-
 /* ---------------------------------------- */
 /*  Disposition check                        */
 /* ---------------------------------------- */
@@ -236,14 +227,17 @@ export function suggestDisposition({ disposition, playerOwned, inCombat }) {
   return null;
 }
 
-/** Undo one ledger entry: the HP values to write so the change is reversed against the current values. */
+/**
+ * Undo one ledger entry: the HP values to write so the change is reversed against the current values.
+ * current.max is the hit point maximum without tempmax (dnd5e hp.max). HP never ends above max + tempmax
+ * (2024 PHB: current HP can't exceed the Hit Point Maximum), e.g. damage undone after the creature was healed.
+ */
 export function undoHp(current, entry) {
   const back = k => (entry.before[k] ?? 0) - (entry.after[k] ?? 0);
-  return {
-    value: Math.max(0, (current.value ?? 0) + back("value")),
-    temp: Math.max(0, (current.temp ?? 0) + back("temp")),
-    tempmax: (current.tempmax ?? 0) + back("tempmax")
-  };
+  const tempmax = (current.tempmax ?? 0) + back("tempmax");
+  let value = Math.max(0, (current.value ?? 0) + back("value"));
+  if (Number.isFinite(current.max)) value = Math.min(value, Math.max(0, current.max + tempmax));
+  return { value, temp: Math.max(0, (current.temp ?? 0) + back("temp")), tempmax };
 }
 
 /** Damage multiplier for a save-based damage card, as dnd5e's damage tray does. null = save not rolled yet. */

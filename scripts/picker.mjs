@@ -142,8 +142,11 @@ export function setTargets(tokenDocs) {
   for (const d of tokenDocs) d.object?.setTarget(true, { releaseOthers: false });
 }
 
-/** Tokens that matter for an activity used from `source`: in the source's combat, within range, seen by the source. */
-export function relevantFor(source, activity, feetBetween) {
+/**
+ * Tokens that matter for an activity used from `source`: in the source's combat, within range, seen by the source.
+ * distance(a, b) is world.mjs rangeDistance: feet, or null when unknown (then the token stays listed).
+ */
+export function relevantFor(source, activity, distance) {
   const scene = source?.parent;
   const combat = game.combats?.find(c => c.started && (c.scene?.id === scene?.id) && c.combatants.some(cb => cb.tokenId === source?.id));
   const inCombat = combat ? new Set(combat.combatants.map(cb => cb.tokenId)) : null;
@@ -153,7 +156,8 @@ export function relevantFor(source, activity, feetBetween) {
   return t => {
     if (t.id === source?.id) return activity?.target?.affects?.type !== "enemy";
     if (inCombat && !inCombat.has(t.id)) return false;
-    if (reach !== null && source && feetBetween(source, t) > reach) return false;
+    const feet = reach !== null && source ? distance(source, t) : null;
+    if (Number.isFinite(feet) && feet > reach) return false;
     // The GM sees through the caster's eyes when the caster's token is selected.
     if (t.object && t.object.isVisible === false) return false;
     return true;

@@ -120,13 +120,21 @@ const failing = { ...placed("Bad", "T.4", 6), getOccupiedGridSpaceOffsets: () =>
 ok(() => assert.equal(warningsFor(longbow, shooter, [failing]).length, 0));
 ok(() => assert.ok(loggerCalls.some(([m]) => m === "range check failed"), "range error logged"));
 
-// Foundry v14: a moving token's x and y follow the animation; distance uses where it ends up (_source).
-const { feetBetween } = await import("../scripts/world.mjs");
-const sc = { grid: { size: 100, distance: 5 } };
-const still = { parent: sc, x: 0, y: 0, width: 1, height: 1 };
-const sliding = { parent: sc, x: 300, y: 0, width: 1, height: 1, _source: { x: 100, y: 0, width: 1, height: 1 } };
-ok(() => assert.equal(feetBetween(still, sliding), 5, "adjacent at the end of the move, not 15 ft partway"));
-ok(() => assert.equal(feetBetween(still, { parent: sc, x: 300, y: 0, width: 1, height: 1 }), 15, "plain token without _source"));
+// TC-5: one distance for range, Prone and auto-crit: rangeDistance (grid rule, elevation, saved position).
+{
+  const { modesAgainst, rangeDistance } = await import("../scripts/world.mjs");
+  // 3D grid: k is elevation in squares, as Foundry v14 counts it.
+  const at = (col, k = 0, statuses = []) => ({ parent: scene, _source: { col, size: 1, k }, actor: { statuses: new Set(statuses) },
+    getOccupiedGridSpaceOffsets: s => [{ i: 0, j: s.col, k: s.k }] });
+  const me = at(0);
+  ok(() => assert.deepEqual(modesAgainst(me, at(1, 0, ["prone"])).adv, ["prone"], "adjacent prone: Advantage"));
+  ok(() => assert.deepEqual(modesAgainst(me, at(1, 6, ["prone"])).dis, ["prone"], "prone 30 ft overhead: Disadvantage, not Advantage"));
+  ok(() => assert.deepEqual(modesAgainst(me, at(1, 6, ["paralyzed"])).autoCrit, [], "no auto-crit 30 ft up"));
+  ok(() => assert.deepEqual(modesAgainst(me, { ...at(1, 0, ["prone"]), parent: {} }).dis, ["prone"], "unknown distance never grants Advantage"));
+  // Foundry v14: a moving token's x and y follow the animation; distance uses where it ends up (_source).
+  const sliding = { ...at(1), x: 300, _source: { col: 1, size: 1, k: 0 } };
+  ok(() => assert.equal(rangeDistance(me, sliding), 5, "adjacent at the end of the move"));
+}
 
 // B81: pickTokens wiring (fake dialog, fake scene). Starting targets: only T.b.
 {

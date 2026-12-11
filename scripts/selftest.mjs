@@ -3,7 +3,7 @@ import { warningsFor } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
 import { entriesFor } from "./ledger.mjs";
 import { scan, apply } from "./disposition.mjs";
-import { ownTest, feetBetween } from "./world.mjs";
+import { ownTest, rangeDistance } from "./world.mjs";
 import { pickTokens, roundFeet } from "./picker.mjs";
 import { timing, listItems } from "./todo.mjs";
 import { checkCard, apply as applyEffects } from "./effects.mjs";
@@ -205,7 +205,7 @@ async function run(t) {
     t.target(allyTok);
     const startIds = [...game.user.targets].map(x => x.id).sort();
     const pending = pickTokens({ scene: goblinTok.parent, ticked: new Set([allyTok.uuid]), live: true, title: "B81", intro: "B81", okLabel: "OK",
-      distanceOf: tk => roundFeet(feetBetween(fighterTok, tk)) });
+      distanceOf: tk => roundFeet(rangeDistance(fighterTok, tk)) });
     const list = await t.waitFor(() => document.querySelector(".tchk-pick-list"), { message: "Fix targets list open" });
     const row = tk => list.querySelector(`label.tchk-pick[data-token="${tk.id}"]`);
     const rowA = row(goblinTok)?.textContent.replace(/\s+/g, " ") ?? "";
