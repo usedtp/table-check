@@ -22,8 +22,21 @@ export function registerSettings() {
   reg("effectCheck", { type: Boolean, default: true });
 }
 
+/*
+ * Values the live self-test uses, in this browser's memory only. They win over the world settings while set, so the
+ * run never writes a world setting: players keep their prompts and a reload mid-run leaves nothing changed (TC-19).
+ */
+const testValues = new Map();
+
+/** Run fn with these setting values in this browser only, then drop them, also when fn throws. */
+export async function withTestSettings(values, fn) {
+  for (const [k, v] of Object.entries(values)) testValues.set(k, v);
+  try { return await fn(); } finally { testValues.clear(); }
+}
+
 export const cfg = new Proxy({}, {
   get(target, key) {
+    if (testValues.has(key)) return testValues.get(key);
     try { return game.settings.get(MODULE_ID, key); } catch (err) { return undefined; }
   }
 });
