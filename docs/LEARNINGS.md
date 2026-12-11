@@ -26,3 +26,7 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - `targetModes(statuses, null)` treats null as within 5 ft (`null <= 5` is true). `modesAgainst` passes `rangeDistance(...) ?? Infinity`; never hand it a raw rangeDistance result. (2026-12-11, bug found while removing feetBetween)
 - `feetBetween` and `gapFeet` are gone; use `rangeDistance` (world.mjs). picker `relevantFor` takes the distance function and keeps tokens whose distance is null. (2026-12-11)
 - The old diag.mjs caches the first logger it finds for the whole process, so a Node test file that calls setup() twice logs into the first env. Replaced by the template in item 12; until then do not assert on env.logged after the first test. (2026-12-11)
+
+## Self-test settings (0.8.1)
+- The self-test sets its values with `withTestSettings` (settings.mjs): `cfg` reads them first, in this browser only, and they are dropped in `finally`. Never `game.settings.set` a Table Check setting from the suite. Code that needs a setting reads `cfg`, not `game.settings.get`, or the test values are missed. (2026-12-11, tests/selftest-settings.test.mjs)
+- Bug caught while editing: removing an import that is still used passes CI lint, because no-undef is off. Check with eslint no-undef on and Foundry globals declared (see usedtp-logger learnings) after changing imports. (2026-12-11, selftest.mjs lost MODULE_ID)

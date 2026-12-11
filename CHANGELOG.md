@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.1
+- The live self-test no longer changes Table Check's world settings while it runs. Before, players lost the target prompt during the run, and a reload partway left the settings changed. The test's values now stay in the GM's browser only.
+
 ## 0.8.0
 - Retarget no longer pushes hit points above the maximum. Before, damage undone from a creature that had since been healed left it over its maximum.
 - Retarget moves the targets on the cards first, then undoes and applies damage and effects. If something fails partway, the card still shows what was already done and which step stopped, so you can finish by hand.

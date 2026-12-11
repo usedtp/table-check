@@ -1,4 +1,4 @@
-import { MODULE_ID } from "./settings.mjs";
+import { MODULE_ID, cfg, withTestSettings } from "./settings.mjs";
 import { warningsFor } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
 import { entriesFor } from "./ledger.mjs";
@@ -19,22 +19,18 @@ const PACK = "dnd5e.equipment24";
 
 export async function suite(t) {
   if (!game.packs.get(PACK)) return t.skip(`${PACK} compendium not found`);
-  const before = { warnMode: game.settings.get(MODULE_ID, "warnMode"), retargetApplied: game.settings.get(MODULE_ID, "retargetApplied"), advantageChange: game.settings.get(MODULE_ID, "advantageChange"), outOfRange: game.settings.get(MODULE_ID, "outOfRange") };
   // The player prompt would wait for a click; the GM card warning is what the run checks.
-  await game.settings.set(MODULE_ID, "warnMode", "gm");
-  await game.settings.set(MODULE_ID, "retargetApplied", "undo");
-  await game.settings.set(MODULE_ID, "advantageChange", "adjust");
-  await game.settings.set(MODULE_ID, "outOfRange", true);
+  // These values live in this browser only; no world setting is written (TC-19).
+  const values = { warnMode: "gm", retargetApplied: "undo", advantageChange: "adjust", outOfRange: true };
   const waits = { ...timing };
   ownTest.on = true;
   timing.card = 500;
   timing.damage = 1000;
   try {
-    await run(t);
+    await withTestSettings(values, () => run(t));
   } finally {
     ownTest.on = false;
     Object.assign(timing, waits);
-    for (const [k, v] of Object.entries(before)) await game.settings.set(MODULE_ID, k, v);
   }
 }
 
@@ -171,7 +167,7 @@ async function run(t) {
   });
 
   await t.step("damage nobody applied goes on the GM to-do bar and drops when its card is deleted", async () => {
-    if (!game.settings.get(MODULE_ID, "gmTodo")) return;
+    if (!cfg.gmTodo) return;
     const start = Date.now();
     t.target(allyTok);
     const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
@@ -184,7 +180,7 @@ async function run(t) {
   });
 
   await t.step("Bless with no target: the effect check says so and applies it to the ally", async () => {
-    if (!game.settings.get(MODULE_ID, "effectCheck")) return;
+    if (!cfg.effectCheck) return;
     const pack = game.packs.get("dnd5e.spells24");
     if (!pack) return;
     const [bless] = await t.items(fighter, "dnd5e.spells24", ["Bless"]);
