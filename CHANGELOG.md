@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+- Table Check now uses usedtp Logger's shared module logger. Error and Unclear reports carry the module's recent steps from usedtp Logger itself. No change in play.
+- The live self-test is split into parts (warnings, retarget, advantage, dispositions, todo, effects, picker), so a failed part can be run again on its own, and it can be tried from a branch before a release.
+- Needs usedtp Logger 1.9.0 or later.
+
 ## 0.8.1
 - The live self-test no longer changes Table Check's world settings while it runs. Before, players lost the target prompt during the run, and a reload partway left the settings changed. The test's values now stay in the GM's browser only.
 

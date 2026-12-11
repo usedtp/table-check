@@ -30,3 +30,9 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 ## Self-test settings (0.8.1)
 - The self-test sets its values with `withTestSettings` (settings.mjs): `cfg` reads them first, in this browser only, and they are dropped in `finally`. Never `game.settings.set` a Table Check setting from the suite. Code that needs a setting reads `cfg`, not `game.settings.get`, or the test values are missed. (2026-12-11, tests/selftest-settings.test.mjs)
 - Bug caught while editing: removing an import that is still used passes CI lint, because no-undef is off. Check with eslint no-undef on and Foundry globals declared (see usedtp-logger learnings) after changing imports. (2026-12-11, selftest.mjs lost MODULE_ID)
+
+## Logger adapter and dry run (0.9.0)
+- scripts/diag.mjs is usedtp-logger templates/diag.mjs with only MODULE_ID and TITLE changed; CI fails if anything else differs once the logger minimum is 1.9.0. Never edit it; the old ring trace is gone. Reports carry the logger's own trace (time, level, message, no data), so put what a report needs in its context. (2026-12-11, TC-14)
+- The adapter asks `UsedtpLogger.forModule` at every call, so Node tests set `globalThis.UsedtpLogger`; a mock under `game.modules.get("usedtp-logger").api.register` is no longer read. Fixed the env.logged problem from 0.8.0. (2026-12-11, tests/check.test.mjs, tests/retarget.test.mjs)
+- The api object lives in scripts/api.mjs with no hooks, so `dryRunSetup` can set this commit's api without registering hooks twice. (2026-12-11)
+- Design issue found while splitting the suite into features: the retarget steps used the attack card made in the warnings steps, so retarget could not run alone. Each feature now makes its own card with `attackOn`. Keep features independent: only actors and tokens made before the first feature are shared. (2026-12-11, scripts/selftest.mjs)

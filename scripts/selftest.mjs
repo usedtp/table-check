@@ -1,4 +1,5 @@
-import { MODULE_ID, cfg, withTestSettings } from "./settings.mjs";
+import { MODULE_ID, TITLE, cfg, withTestSettings, registerSettings } from "./settings.mjs";
+import { api } from "./api.mjs";
 import { warningsFor } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
 import { entriesFor } from "./ledger.mjs";
@@ -56,174 +57,194 @@ async function run(t) {
 
   let attackCard;
   let damageCard;
-
-  await t.step("Friendly Fire is found for an attack on an ally, not on an enemy", async () => {
-    const onAlly = warningsFor(activity(), fighter, [allyTok]);
-    t.ok(onAlly.some(w => w.code === "friendlyFire"), `Friendly Fire on the ally (got ${onAlly.map(w => w.code).join(",") || "none"})`);
-    const onGoblin = warningsFor(activity(), fighter, [goblinTok]);
-    t.equal(onGoblin.map(w => w.code).join(","), "", "no warning on the goblin");
-    const none = warningsFor(activity(), fighter, []);
-    t.ok(none.some(w => w.code === "noTargetAttack"), "No target warning with nothing targeted");
-  });
-
-  await t.step("the attack card on the ally carries the Friendly Fire warning", async () => {
+  // An attack card with the Mace on the given token. Each feature makes its own, so a feature can run alone.
+  const attackOn = async (token, message) => {
     const start = Date.now();
-    t.target(allyTok);
+    t.target(token);
     const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
     await activity().rollAttack({}, { configure: false }, { data: { system: { origin: used?.message?.id } } });
-    attackCard = await t.waitFor(() => latest("attack", start), { message: "attack card" });
-    t.equal(attackCard.system.targets.map(d => d.name).join(","), "Test Ally", "card targets the ally");
-    t.ok((attackCard.getFlag(MODULE_ID, "warnings") ?? []).some(w => w.code === "friendlyFire"), "warning stored on the card");
-    const html = await attackCard.renderHTML();
-    Hooks.callAll("renderChatMessageHTML", attackCard, html, {});
-    t.ok(html.querySelector('.tchk-bar [data-tchk="retarget"]'), "GM sees the Retarget button");
-    if (ui.chat?.element?.isConnected) {
-      await t.waitFor(() => document.querySelector(`[data-message-id="${attackCard.id}"] .tchk-bar`), { message: "strip shown in the chat log" });
-    }
+    return t.waitFor(() => latest("attack", start), { message });
+  };
+
+  await t.feature("warnings", async () => {
+    await t.step("Friendly Fire is found for an attack on an ally, not on an enemy", async () => {
+      const onAlly = warningsFor(activity(), fighter, [allyTok]);
+      t.ok(onAlly.some(w => w.code === "friendlyFire"), `Friendly Fire on the ally (got ${onAlly.map(w => w.code).join(",") || "none"})`);
+      const onGoblin = warningsFor(activity(), fighter, [goblinTok]);
+      t.equal(onGoblin.map(w => w.code).join(","), "", "no warning on the goblin");
+      const none = warningsFor(activity(), fighter, []);
+      t.ok(none.some(w => w.code === "noTargetAttack"), "No target warning with nothing targeted");
+    });
+
+    await t.step("the attack card on the ally carries the Friendly Fire warning", async () => {
+      attackCard = await attackOn(allyTok, "attack card");
+      t.equal(attackCard.system.targets.map(d => d.name).join(","), "Test Ally", "card targets the ally");
+      t.ok((attackCard.getFlag(MODULE_ID, "warnings") ?? []).some(w => w.code === "friendlyFire"), "warning stored on the card");
+      const html = await attackCard.renderHTML();
+      Hooks.callAll("renderChatMessageHTML", attackCard, html, {});
+      t.ok(html.querySelector('.tchk-bar [data-tchk="retarget"]'), "GM sees the Retarget button");
+      if (ui.chat?.element?.isConnected) {
+        await t.waitFor(() => document.querySelector(`[data-message-id="${attackCard.id}"] .tchk-bar`), { message: "strip shown in the chat log" });
+      }
+    });
+
+    await t.step("a target out of range is flagged: Mace beyond reach, Javelin beyond normal range", async () => {
+      const far = await t.actor({ name: "Test Far Goblin", type: "npc", prototypeToken: { ...proto, disposition: -1 },
+        system: { attributes: { hp: { value: 50, max: 50 } } } });
+      // 8 squares to the right of the fighter: 40 ft.
+      const farTok = await t.token(far, { x: 1000, y: 200 });
+      const codes = (act, token, opts) => warningsFor(act, fighter, [token], opts).map(w => w.code).join(",");
+      t.equal(codes(activity(), goblinTok), "", "adjacent target is in reach");
+      t.equal(codes(activity(), farTok), "outOfRange", "Mace at 40 ft");
+      const [javelin] = await t.items(fighter, PACK, ["Javelin"]);
+      const throwing = javelin.system.activities.find(a => a.type === "attack");
+      t.equal(codes(throwing, farTok), "longRange", "Javelin (30/120) at 40 ft");
+      t.equal(codes(throwing, farTok, { attackMode: "oneHanded" }), "outOfRange", "Javelin swung in melee at 40 ft");
+
+      const card = await attackOn(farTok, "attack card on the far goblin");
+      t.equal((card.getFlag(MODULE_ID, "warnings") ?? []).map(w => w.code).join(","), "outOfRange", "warning stored on the card");
+      await card.delete();
+    });
   });
 
-  await t.step("a target out of range is flagged: Mace beyond reach, Javelin beyond normal range", async () => {
-    const far = await t.actor({ name: "Test Far Goblin", type: "npc", prototypeToken: { ...proto, disposition: -1 },
-      system: { attributes: { hp: { value: 50, max: 50 } } } });
-    // 8 squares to the right of the fighter: 40 ft.
-    const farTok = await t.token(far, { x: 1000, y: 200 });
-    const codes = (act, token, opts) => warningsFor(act, fighter, [token], opts).map(w => w.code).join(",");
-    t.equal(codes(activity(), goblinTok), "", "adjacent target is in reach");
-    t.equal(codes(activity(), farTok), "outOfRange", "Mace at 40 ft");
-    const [javelin] = await t.items(fighter, PACK, ["Javelin"]);
-    const throwing = javelin.system.activities.find(a => a.type === "attack");
-    t.equal(codes(throwing, farTok), "longRange", "Javelin (30/120) at 40 ft");
-    t.equal(codes(throwing, farTok, { attackMode: "oneHanded" }), "outOfRange", "Javelin swung in melee at 40 ft");
+  await t.feature("retarget", async () => {
+    await t.step("damage applied to the ally is recorded", async () => {
+      attackCard ??= await attackOn(allyTok, "attack card");
+      const start = Date.now();
+      await activity().rollDamage({}, { configure: false }, { data: { system: { origin: attackCard._source.system.origin } } });
+      damageCard = await t.waitFor(() => latest("damage", start), { message: "damage card" });
+      const damages = damageCard.rolls.map(r => ({ value: r.total, type: r.options.type, properties: new Set(r.options.properties ?? []) }));
+      await ally.applyDamage(damages, { isDelta: true, origin: damageCard });
+      await t.waitFor(() => entriesFor(ally, [damageCard.id]).length === 1, { message: "ledger entry on the ally" });
+      t.ok(ally.system.attributes.hp.value < 30, `ally took damage (HP ${ally.system.attributes.hp.value})`);
+    });
 
-    const start = Date.now();
-    t.target(farTok);
-    const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
-    await activity().rollAttack({}, { configure: false }, { data: { system: { origin: used?.message?.id } } });
-    const card = await t.waitFor(() => latest("attack", start), { message: "attack card on the far goblin" });
-    t.equal((card.getFlag(MODULE_ID, "warnings") ?? []).map(w => w.code).join(","), "outOfRange", "warning stored on the card");
-    await card.delete();
+    await t.step("Retarget moves every card to the goblin, undoes the ally's damage and applies it to the goblin", async () => {
+      const dealt = 30 - ally.system.attributes.hp.value;
+      const record = await retarget(attackCard, { tokens: [goblinTok], ask: false });
+      t.ok(record, "retarget ran");
+      await t.waitFor(() => ally.system.attributes.hp.value === 30, { message: "ally back to 30 HP" });
+      await t.waitFor(() => goblin.system.attributes.hp.value === 50 - dealt, { message: `goblin down ${dealt} HP` });
+      for (const m of [attackCard, damageCard, attackCard.getOriginatingMessage()]) {
+        const fresh = game.messages.get(m.id);
+        t.equal(fresh.system.targets.map(d => d.name).join(","), "Test Goblin", `${fresh.type} card targets the goblin`);
+      }
+      t.equal(game.messages.get(attackCard.id).system.targets[0].ac, 5, "goblin AC on the attack card");
+      t.equal((game.messages.get(attackCard.id).getFlag(MODULE_ID, "warnings") ?? []).length, 0, "warning cleared");
+      t.equal(entriesFor(ally, [damageCard.id]).length, 0, "ally ledger cleared");
+
+      // Damage rolled after the retarget, with nothing targeted, still goes to the goblin.
+      for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
+      const later = Date.now();
+      await activity().rollDamage({}, { configure: false }, { data: { system: { origin: attackCard._source.system.origin } } });
+      const again = await t.waitFor(() => latest("damage", later), { message: "damage card after retarget" });
+      t.equal(again.system.targets.map(d => d.name).join(","), "Test Goblin", "later damage follows the retarget");
+      await again.delete();
+    });
   });
 
-  await t.step("damage applied to the ally is recorded", async () => {
-    const start = Date.now();
-    await activity().rollDamage({}, { configure: false }, { data: { system: { origin: attackCard._source.system.origin } } });
-    damageCard = await t.waitFor(() => latest("damage", start), { message: "damage card" });
-    const damages = damageCard.rolls.map(r => ({ value: r.total, type: r.options.type, properties: new Set(r.options.properties ?? []) }));
-    await ally.applyDamage(damages, { isDelta: true, origin: damageCard });
-    await t.waitFor(() => entriesFor(ally, [damageCard.id]).length === 1, { message: "ledger entry on the ally" });
-    t.ok(ally.system.attributes.hp.value < 30, `ally took damage (HP ${ally.system.attributes.hp.value})`);
+  await t.feature("advantage", async () => {
+    await t.step("a Prone goblin next to the attacker turns a normal attack into Advantage, first d20 kept", async () => {
+      const card = await attackOn(allyTok, "second attack card");
+      const first = card.rolls[0].d20.results[0].result;
+      t.equal(card.rolls[0].options.advantageMode ?? 0, 0, "rolled normally");
+      await goblin.toggleStatusEffect("prone", { active: true });
+      await t.waitFor(() => goblin.statuses.has("prone"), { message: "goblin prone" });
+      await retarget(card, { tokens: [goblinTok], ask: false });
+      const fresh = await t.waitFor(() => (game.messages.get(card.id).rolls[0].d20.results.length === 2 ? game.messages.get(card.id) : null), { message: "second d20 added" });
+      const roll = fresh.rolls[0];
+      t.equal(roll.options.advantageMode, 1, "now Advantage");
+      t.equal(roll.d20.results[0].result, first, "first d20 kept");
+      const kept = Math.max(...roll.d20.results.map(r => r.result));
+      t.equal(roll.d20.total, kept, "higher d20 counts");
+      t.ok(Number.isFinite(roll.total) && roll.total >= kept, `total recomputed (${roll.total})`);
+      await goblin.toggleStatusEffect("prone", { active: false });
+    });
   });
 
-  await t.step("Retarget moves every card to the goblin, undoes the ally's damage and applies it to the goblin", async () => {
-    const dealt = 30 - ally.system.attributes.hp.value;
-    const record = await retarget(attackCard, { tokens: [goblinTok], ask: false });
-    t.ok(record, "retarget ran");
-    await t.waitFor(() => ally.system.attributes.hp.value === 30, { message: "ally back to 30 HP" });
-    await t.waitFor(() => goblin.system.attributes.hp.value === 50 - dealt, { message: `goblin down ${dealt} HP` });
-    for (const m of [attackCard, damageCard, attackCard.getOriginatingMessage()]) {
-      const fresh = game.messages.get(m.id);
-      t.equal(fresh.system.targets.map(d => d.name).join(","), "Test Goblin", `${fresh.type} card targets the goblin`);
-    }
-    t.equal(game.messages.get(attackCard.id).system.targets[0].ac, 5, "goblin AC on the attack card");
-    t.equal((game.messages.get(attackCard.id).getFlag(MODULE_ID, "warnings") ?? []).length, 0, "warning cleared");
-    t.equal(entriesFor(ally, [damageCard.id]).length, 0, "ally ledger cleared");
-
-    // Damage rolled after the retarget, with nothing targeted, still goes to the goblin.
-    for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
-    const later = Date.now();
-    await activity().rollDamage({}, { configure: false }, { data: { system: { origin: attackCard._source.system.origin } } });
-    const again = await t.waitFor(() => latest("damage", later), { message: "damage card after retarget" });
-    t.equal(again.system.targets.map(d => d.name).join(","), "Test Goblin", "later damage follows the retarget");
-    await again.delete();
+  await t.feature("dispositions", async () => {
+    await t.step("disposition check finds a player-owned Hostile token and fixes it", async () => {
+      const row = scan(hirelingTok.parent).find(r => r.token.id === hirelingTok.id);
+      t.equal(row?.suggestion?.to, 1, "suggests Friendly");
+      await apply(hirelingTok.parent, [row], { values: { [hirelingTok.id]: 1 }, prototype: true });
+      t.equal(hirelingTok.disposition, 1, "token now Friendly");
+      t.equal(hireling.prototypeToken.disposition, 1, "actor default token now Friendly");
+    });
   });
 
-  await t.step("a Prone goblin next to the attacker turns a normal attack into Advantage, first d20 kept", async () => {
-    const start = Date.now();
-    t.target(allyTok);
-    const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
-    await activity().rollAttack({}, { configure: false }, { data: { system: { origin: used?.message?.id } } });
-    const card = await t.waitFor(() => latest("attack", start), { message: "second attack card" });
-    const first = card.rolls[0].d20.results[0].result;
-    t.equal(card.rolls[0].options.advantageMode ?? 0, 0, "rolled normally");
-    await goblin.toggleStatusEffect("prone", { active: true });
-    await t.waitFor(() => goblin.statuses.has("prone"), { message: "goblin prone" });
-    await retarget(card, { tokens: [goblinTok], ask: false });
-    const fresh = await t.waitFor(() => (game.messages.get(card.id).rolls[0].d20.results.length === 2 ? game.messages.get(card.id) : null), { message: "second d20 added" });
-    const roll = fresh.rolls[0];
-    t.equal(roll.options.advantageMode, 1, "now Advantage");
-    t.equal(roll.d20.results[0].result, first, "first d20 kept");
-    const kept = Math.max(...roll.d20.results.map(r => r.result));
-    t.equal(roll.d20.total, kept, "higher d20 counts");
-    t.ok(Number.isFinite(roll.total) && roll.total >= kept, `total recomputed (${roll.total})`);
-    await goblin.toggleStatusEffect("prone", { active: false });
+  await t.feature("todo", async () => {
+    await t.step("damage nobody applied goes on the GM to-do bar and drops when its card is deleted", async () => {
+      if (!cfg.gmTodo) return;
+      const start = Date.now();
+      t.target(allyTok);
+      const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
+      await activity().rollDamage({}, { configure: false }, { data: { system: { origin: used?.message?.id } } });
+      const card = await t.waitFor(() => latest("damage", start), { message: "damage card" });
+      await t.waitFor(() => listItems().some(i => i.id === `dmg-${card.id}`), { timeout: 8000, message: "to-do item for the damage" });
+      t.ok(document.getElementById("tchk-gm-todo"), "orange bar shown");
+      await card.delete();
+      await t.waitFor(() => !listItems().some(i => i.id === `dmg-${card.id}`), { message: "item gone with its card" });
+    });
   });
 
-  await t.step("disposition check finds a player-owned Hostile token and fixes it", async () => {
-    const row = scan(hirelingTok.parent).find(r => r.token.id === hirelingTok.id);
-    t.equal(row?.suggestion?.to, 1, "suggests Friendly");
-    await apply(hirelingTok.parent, [row], { values: { [hirelingTok.id]: 1 }, prototype: true });
-    t.equal(hirelingTok.disposition, 1, "token now Friendly");
-    t.equal(hireling.prototypeToken.disposition, 1, "actor default token now Friendly");
+  await t.feature("effects", async () => {
+    await t.step("Bless with no target: the effect check says so and applies it to the ally", async () => {
+      if (!cfg.effectCheck) return;
+      const pack = game.packs.get("dnd5e.spells24");
+      if (!pack) return;
+      const [bless] = await t.items(fighter, "dnd5e.spells24", ["Bless"]);
+      for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
+      const used = await bless.system.activities.contents[0].use({ consume: false }, { configure: false }, {});
+      const card = used?.message;
+      t.ok(card, "Bless card");
+      const c = checkCard(card);
+      t.ok(c?.noTargets, "no target found");
+      await applyEffects(card, [ally]);
+      await t.waitFor(() => ally.effects.some(e => /bless/i.test(e.name)), { message: "Bless on the ally" });
+    });
   });
 
-  await t.step("damage nobody applied goes on the GM to-do bar and drops when its card is deleted", async () => {
-    if (!cfg.gmTodo) return;
-    const start = Date.now();
-    t.target(allyTok);
-    const used = await activity().use({ subsequentActions: false, consume: false }, { configure: false }, {});
-    await activity().rollDamage({}, { configure: false }, { data: { system: { origin: used?.message?.id } } });
-    const card = await t.waitFor(() => latest("damage", start), { message: "damage card" });
-    await t.waitFor(() => listItems().some(i => i.id === `dmg-${card.id}`), { timeout: 8000, message: "to-do item for the damage" });
-    t.ok(document.getElementById("tchk-gm-todo"), "orange bar shown");
-    await card.delete();
-    await t.waitFor(() => !listItems().some(i => i.id === `dmg-${card.id}`), { message: "item gone with its card" });
-  });
-
-  await t.step("Bless with no target: the effect check says so and applies it to the ally", async () => {
-    if (!cfg.effectCheck) return;
-    const pack = game.packs.get("dnd5e.spells24");
-    if (!pack) return;
-    const [bless] = await t.items(fighter, "dnd5e.spells24", ["Bless"]);
-    for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
-    const used = await bless.system.activities.contents[0].use({ consume: false }, { configure: false }, {});
-    const card = used?.message;
-    t.ok(card, "Bless card");
-    const c = checkCard(card);
-    t.ok(c?.noTargets, "no target found");
-    await applyEffects(card, [ally]);
-    await t.waitFor(() => ally.effects.some(e => /bless/i.test(e.name)), { message: "Bless on the ally" });
-  });
-
-  await t.step("Fix targets list: same names numbered with distance, tick shows the target icon, hover highlights, cancel restores", async () => {
-    // asserts: scripts/picker.mjs:25 (labelTokens), :43 (setTargetIcon), :48 (restoreTargetIcons), :53 (hoverToken)
-    const goblin2Tok = await t.token(goblin, { x: 400, y: 300 });
-    for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
-    t.target(allyTok);
-    const startIds = [...game.user.targets].map(x => x.id).sort();
-    const pending = pickTokens({ scene: goblinTok.parent, ticked: new Set([allyTok.uuid]), live: true, title: "B81", intro: "B81", okLabel: "OK",
-      distanceOf: tk => roundFeet(rangeDistance(fighterTok, tk)) });
-    const list = await t.waitFor(() => document.querySelector(".tchk-pick-list"), { message: "Fix targets list open" });
-    const row = tk => list.querySelector(`label.tchk-pick[data-token="${tk.id}"]`);
-    const rowA = row(goblinTok)?.textContent.replace(/\s+/g, " ") ?? "";
-    const rowB = row(goblin2Tok)?.textContent.replace(/\s+/g, " ") ?? "";
-    t.ok(/Test Goblin [12], \d+ ft/.test(rowA) && /Test Goblin [12], \d+ ft/.test(rowB) && rowA.match(/Test Goblin \d/)[0] !== rowB.match(/Test Goblin \d/)[0], `two goblins numbered apart with distance (got "${rowA}" and "${rowB}")`);
-    const box = row(goblinTok).querySelector("input[type=checkbox]");
-    t.ok(box.offsetParent, "tick box is visible");
-    box.click();
-    await t.waitFor(() => game.user.targets.has(goblinTok.object), { message: "target icon on the ticked goblin" });
-    t.ok(game.user.targets.has(allyTok.object), "the starting target keeps its icon");
-    row(goblin2Tok).dispatchEvent(new PointerEvent("pointerenter"));
-    t.equal(!!goblin2Tok.object.hover, true, "hovered row highlights its token");
-    row(goblin2Tok).dispatchEvent(new PointerEvent("pointerleave"));
-    t.equal(!!goblin2Tok.object.hover, false, "highlight gone when the pointer leaves");
-    const cancelBtn = list.closest(".application, dialog")?.querySelector('[data-action="cancel"]');
-    t.ok(cancelBtn?.offsetParent, "Cancel button is visible");
-    cancelBtn?.click();
-    const res = await pending;
-    t.equal(res, null, "cancel returns null");
-    t.equal([...game.user.targets].map(x => x.id).sort().join(), startIds.join(), "cancel puts the target icons back to the starting set");
-    for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
+  await t.feature("picker", async () => {
+    await t.step("Fix targets list: same names numbered with distance, tick shows the target icon, hover highlights, cancel restores", async () => {
+      // asserts: scripts/picker.mjs:25 (labelTokens), :43 (setTargetIcon), :48 (restoreTargetIcons), :53 (hoverToken)
+      const goblin2Tok = await t.token(goblin, { x: 400, y: 300 });
+      for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
+      t.target(allyTok);
+      const startIds = [...game.user.targets].map(x => x.id).sort();
+      const pending = pickTokens({ scene: goblinTok.parent, ticked: new Set([allyTok.uuid]), live: true, title: "B81", intro: "B81", okLabel: "OK",
+        distanceOf: tk => roundFeet(rangeDistance(fighterTok, tk)) });
+      const list = await t.waitFor(() => document.querySelector(".tchk-pick-list"), { message: "Fix targets list open" });
+      const row = tk => list.querySelector(`label.tchk-pick[data-token="${tk.id}"]`);
+      const rowA = row(goblinTok)?.textContent.replace(/\s+/g, " ") ?? "";
+      const rowB = row(goblin2Tok)?.textContent.replace(/\s+/g, " ") ?? "";
+      t.ok(/Test Goblin [12], \d+ ft/.test(rowA) && /Test Goblin [12], \d+ ft/.test(rowB) && rowA.match(/Test Goblin \d/)[0] !== rowB.match(/Test Goblin \d/)[0], `two goblins numbered apart with distance (got "${rowA}" and "${rowB}")`);
+      const box = row(goblinTok).querySelector("input[type=checkbox]");
+      t.ok(box.offsetParent, "tick box is visible");
+      box.click();
+      await t.waitFor(() => game.user.targets.has(goblinTok.object), { message: "target icon on the ticked goblin" });
+      t.ok(game.user.targets.has(allyTok.object), "the starting target keeps its icon");
+      row(goblin2Tok).dispatchEvent(new PointerEvent("pointerenter"));
+      t.equal(!!goblin2Tok.object.hover, true, "hovered row highlights its token");
+      row(goblin2Tok).dispatchEvent(new PointerEvent("pointerleave"));
+      t.equal(!!goblin2Tok.object.hover, false, "highlight gone when the pointer leaves");
+      const cancelBtn = list.closest(".application, dialog")?.querySelector('[data-action="cancel"]');
+      t.ok(cancelBtn?.offsetParent, "Cancel button is visible");
+      cancelBtn?.click();
+      const res = await pending;
+      t.equal(res, null, "cancel returns null");
+      t.equal([...game.user.targets].map(x => x.id).sort().join(), startIds.join(), "cancel puts the target icons back to the starting set");
+      for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
+    });
   });
 
   void fighterTok;
+}
+
+/** Shared dry run (usedtp Logger): this commit's settings and api, then its suite. */
+export async function dryRunSetup() {
+  registerSettings();
+  // The branch's api, so the run tests this commit and not the installed copy.
+  const mod = game.modules.get(MODULE_ID);
+  if (mod) mod.api = api;
+  return { suite, title: TITLE };
 }
