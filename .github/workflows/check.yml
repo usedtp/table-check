@@ -1,0 +1,14 @@
+# Checks every pull request with the shared usedtp workflow: node --check, lint, tests, module.json and CHANGELOG.
+# To move to newer shared checks, change both SHAs to the same usedtp/usedtp-logger commit.
+name: Check
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  check:
+    uses: usedtp/usedtp-logger/.github/workflows/check.yml@69d9ec2bfbfa5b58ce7908d64f58f669558da2af
+    with:
+      ci-ref: 69d9ec2bfbfa5b58ce7908d64f58f669558da2af

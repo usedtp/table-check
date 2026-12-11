@@ -50,7 +50,7 @@
   "license": "LICENSE",
   "url": "https://github.com/usedtp/table-check",
   "manifest": "https://github.com/usedtp/table-check/releases/latest/download/module.json",
-  "download": "https://github.com/usedtp/table-check/releases/download/0.1.0/module.zip",
+  "download": "https://github.com/usedtp/table-check/releases/download/0.6.3/module.zip",
   "bugs": "https://github.com/usedtp/table-check/issues",
   "changelog": "https://github.com/usedtp/table-check/blob/main/CHANGELOG.md",
   "readme": "https://github.com/usedtp/table-check#readme",
