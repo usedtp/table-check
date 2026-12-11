@@ -11,15 +11,18 @@ globalThis.game = {
   settings: { get: (m, k) => settings[k], register() {} },
   i18n: { localize: k => k, format: (k, d) => `${k} ${JSON.stringify(d)}` },
   user: { isGM: false, targets: new Set() },
-  modules: { get: id => (id === "usedtp-logger" ? { api: { register: () => ({
-    debug() {}, info() {}, warn() {}, unclear() {},
-    error: (m, e, d) => loggerCalls.push([m, e, d]),
-    async guard(label, fn) { try { return await fn(); } catch (err) { loggerCalls.push([label, err]); } },
-    report: async () => "logged", openReport() {}
-  }) } } : null) },
+  modules: { get: () => null },
   users: []
 };
 globalThis.canvas = { tokens: { controlled: [] } };
+// usedtp Logger 1.9.0 adapter: scripts/diag.mjs asks UsedtpLogger.forModule for the logger.
+const testLogger = {
+  debug() {}, info() {}, warn() {}, unclear() {},
+  error: (m, e, d) => loggerCalls.push([m, e, d]),
+  async guard(label, fn) { try { return await fn(); } catch (err) { loggerCalls.push([label, err]); } },
+  report: async () => "logged", openReport() {}, trace: () => []
+};
+globalThis.UsedtpLogger = { forModule: () => testLogger };
 globalThis.ui = { notifications: { warn() {}, info() {} } };
 globalThis.fromUuidSync = () => null;
 globalThis.foundry = { applications: { api: { DialogV2: { wait: async () => { dialogs++; return dialogAnswer; } } } }, utils: { getProperty: (o, p) => p.split(".").reduce((a, k) => a?.[k], o) } };

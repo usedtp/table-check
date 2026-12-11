@@ -55,6 +55,7 @@ test("a failure halfway still writes what was done on the card, then reports it 
   assert.ok(record.notes.includes("TCHK.note.failed"));
   assert.deepEqual(card.system.targets.map(d => d.token), [gobTok.uuid], "cards were moved before HP was touched");
   assert.equal(applied.length, 0, "nothing applied to the new target");
+  assert.ok(env.logged.some(l => l.module === "table-check" && l.level === "error" && l.msg === "retarget failed"), "failure logged with its step");
 });
 
 test("to-do bar Apply passes the card as origin, so the ledger can record it (TC-4)", async () => {

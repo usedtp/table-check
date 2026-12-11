@@ -1,5 +1,5 @@
 import { MODULE_ID, warnGM } from "./settings.mjs";
-import { log, recentTrace } from "./diag.mjs";
+import { log } from "./diag.mjs";
 import { L, esc } from "./world.mjs";
 import { warningText, CARD_TYPES } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
@@ -54,7 +54,7 @@ function bar(message) {
       log().openReport(category, {
         messageId: message.id, type: message.type,
         targets: (message.system?.targets ?? []).map(d => d.name),
-        warnings, retarget: record ?? null, trace: recentTrace()
+        warnings, retarget: record ?? null
       });
     });
   }
