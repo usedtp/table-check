@@ -1,5 +1,5 @@
 // Retarget and the to-do bar against the ledger (TC-2, TC-3, TC-4, TC-18).
-import { test, beforeEach } from "node:test";
+import { test, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { setup } from "./helpers/world.mjs";
 
@@ -10,7 +10,11 @@ const todo = await import("../scripts/todo.mjs");
 let env, ally, goblin, allyTok, gobTok, card, applied;
 const entry = (msg, before, after, multiplier = 1) => ({ msg, before: { value: before, temp: 0, tempmax: 0 }, after: { value: after, temp: 0, tempmax: 0 }, multiplier, amount: before - after, at: 1 });
 
+// Fake setTimeout: applying an effect starts a 300 ms refresh of the apply boxes; no test waits on a real clock.
+afterEach(() => mock.timers.reset());
+
 beforeEach(() => {
+  mock.timers.enable({ apis: ["setTimeout"] });
   env = setup();
   applied = [];
   ally = env.actor({ name: "Ally", owners: ["p1"], hp: { value: 23, max: 30 } });
@@ -64,7 +68,8 @@ test("to-do bar Apply passes the card as origin, so the ledger can record it (TC
   const dmg = env.card({ type: "damage", author: "p1", targets: [gobTok] });
   dmg.rolls = [new DamageRoll()];
   todo.onCreateMessage(dmg);
-  await new Promise(r => setTimeout(r, 5));
+  mock.timers.tick(1);
+  await env.settle();
   const item = todo.listItems().find(i => i.id === `dmg-${dmg.id}`);
   assert.ok(item, "to-do item made");
   await item.actions[1].run();

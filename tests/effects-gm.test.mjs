@@ -1,13 +1,17 @@
 // TC-1: a player's Apply on creatures they don't own goes to the GM through usedtp Logger's GM helper,
 // which names the real sender. The GM applies only for the card's author, to creatures the card is for.
-import { test, beforeEach } from "node:test";
+import { test, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { setup } from "./helpers/world.mjs";
 
 const effects = await import("../scripts/effects.mjs");
 
 let env, caster, ally, enemy, bless;
+// Fake setTimeout: applying an effect starts a 300 ms refresh of the apply boxes; no test waits on a real clock.
+afterEach(() => mock.timers.reset());
+
 beforeEach(() => {
+  mock.timers.enable({ apis: ["setTimeout"] });
   env = setup();
   caster = env.actor({ name: "Cleric", owners: ["p1"] });
   ally = env.actor({ name: "Fighter", owners: ["p2"] });
@@ -62,7 +66,7 @@ test("forged payloads are refused: unknown keys, a card the sender cannot see, a
 test("a socket message no longer applies anything", async () => {
   const card = blessCard();
   env.deliver("module.table-check", { action: "applyEffects", message: card.id, actors: [ally.uuid], from: "p1" });
-  await new Promise(r => setTimeout(r, 5));
+  await env.settle();
   assert.equal(on(ally), 0);
 });
 
