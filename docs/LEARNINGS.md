@@ -8,3 +8,10 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - New tests use tests/helpers/world.mjs: the shared kit plus actors (HP, effects, owners), tokens, chat cards (author, whisper, blind, visible), fromUuidSync and the real usedtp Logger GM helper from node_modules. (2026-12-11)
 - The committed module.json `download` pointed at release 0.1.0; release.yml rewrites it at publish, so only the repo copy was stale. Fixed to the current version in the CI change. (2026-12-11, TC-10)
 - Run lint locally: install eslint@9.39.1 and @eslint/js@9.39.1 in a scratch folder, copy node_modules/usedtp-logger/ci/eslint.config.mjs next to it, run its eslint with `-c` on scripts and tests. (2026-12-11)
+
+## GM requests (0.7.0)
+- Player to GM: the effect Apply uses `UsedtpLogger.gm` request "applyEffects" (effects.mjs). `validateApply` rejects unknown keys, and accepts only the card's author, a card the sender can see, inside its check window, for creatures in `allowedFor` (card targets, caster for Apply to caster, the sender's own `user.targets` on a card with no targets). No socket listener is left. (2026-12-11, tests/effects-gm.test.mjs)
+- `message.visible` answers for this browser's user only; the GM checks the sender with `visibleTo` in effects.mjs. (2026-12-11)
+- Inferred, not checked live: the GM's copy of another user's `User#targets` follows that player's targeting (Foundry broadcasts target changes for the target pips). The no-targets Apply relies on it; confirm in a live world. (2026-12-11)
+- Card warnings: every GM recomputes them with `cardFlags` in createChatMessage; the active GM writes them when they differ (warnings [] and confirmed false when none, not a `-=` delete). (2026-12-11, tests/check.test.mjs)
+- `ci/check-module.mjs` matches `.gm.register(`; code that calls `gm.register(` on a local variable is not caught, so set the logger minimum by hand. (2026-12-11)

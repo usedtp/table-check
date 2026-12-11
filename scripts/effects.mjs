@@ -1,4 +1,4 @@
-import { MODULE_ID, cfg, CHANNEL } from "./settings.mjs";
+import { MODULE_ID, cfg } from "./settings.mjs";
 import { log } from "./diag.mjs";
 import { isSelfTest } from "./world.mjs";
 
@@ -17,7 +17,6 @@ function normalizeKey(key) {
   if (m) return `system.${m[1]}.${m[2]}.${m[1] === "abilities" ? `${m[3]}.` : ""}roll.bonus`;
   return k;
 }
-const isWriter = () => (game.users?.activeGM?.id ?? null) === game.user?.id;
 
 /*
  * Effect check on spell and feature cards (Rage, Mage Armor, Bless, Shield...).
@@ -183,27 +182,77 @@ async function applyHere(message, actors) {
   return n;
 }
 
+/*
+ * A player's Apply on creatures they don't own runs on the active GM, through usedtp Logger's GM helper
+ * (UsedtpLogger.gm, built on Foundry queries). Foundry names the sender; a socket message would not.
+ * The GM applies only when the sender wrote the card and can see it, the card is still checked, and every
+ * creature is one the card is for: its targets, the caster when Apply to caster is offered, or, on a card with
+ * no targets, the sender's own current targets.
+ */
+const REQUEST = "applyEffects";
+const MAX_ACTORS = 50;
+const gmHelper = () => globalThis.UsedtpLogger?.gm ?? game.modules?.get("usedtp-logger")?.api?.gm ?? null;
+
+/** Who can see the card, worked out for any user (message.visible answers for this browser's user only). */
+function visibleTo(message, user) {
+  if (user?.isGM) return true;
+  if (message.author?.id === user?.id) return !message.blind;
+  if (message.blind) return false;
+  const whisper = message.whisper ?? [];
+  return !whisper.length || whisper.includes(user?.id);
+}
+
+const actorOf = d => (d?.documentName === "Actor" ? d : d?.actor ?? null);
+const isId = v => typeof v === "string" && /^[A-Za-z0-9]{1,64}$/.test(v);
+const isUuid = v => typeof v === "string" && v.length <= 200 && /^[\w.-]+$/.test(v);
+
+/** The creatures a GM may apply this card's effects to for this sender, or null when the request must be refused. */
+export function allowedFor(message, sender) {
+  if (!message || !sender || !cfg.effectCheck || isSelfTest(message)) return null;
+  if (message.author?.id !== sender.id || !visibleTo(message, sender)) return null;
+  const c = checkCard(message);
+  if (!c) return null;
+  if (Date.now() - (message.timestamp ?? 0) >= windowMs(c.effects)) return null;
+  const ok = new Set(c.recipients.map(a => a.uuid));
+  if (c.canSelf && c.caster) ok.add(c.caster.uuid);
+  if (c.noTargets) for (const t of sender.targets ?? []) { const a = t?.actor ?? t?.document?.actor; if (a) ok.add(a.uuid); }
+  return ok;
+}
+
+/** GM side: check the request before anything is applied. Must return exactly true. */
+export function validateApply(data, sender) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+  if (Object.keys(data).some(k => !["message", "actors"].includes(k))) return false;
+  if (!isId(data.message) || !Array.isArray(data.actors) || !data.actors.length || data.actors.length > MAX_ACTORS) return false;
+  if (!data.actors.every(isUuid)) return false;
+  const ok = allowedFor(game.messages.get(data.message), sender);
+  if (!ok) return false;
+  return data.actors.every(uuid => ok.has(actorOf(docFrom(uuid))?.uuid));
+}
+
+/** GM side: apply and answer with the number applied. */
+async function handleApply(data) {
+  const message = game.messages.get(data.message);
+  const actors = [...new Set(data.actors.map(docFrom).map(actorOf).filter(Boolean))];
+  return applyHere(message, actors);
+}
+
 /** Apply, sending creatures this user doesn't own to the GM. */
 export async function apply(message, actors) {
   const own = actors.filter(a => game.user.isGM || a.isOwner);
   const others = actors.filter(a => !own.includes(a));
   let n = await applyHere(message, own);
   if (others.length) {
-    if (!game.users?.activeGM) ui.notifications.warn(loc("noGM"));
+    const gm = gmHelper();
+    const r = gm && game.users?.activeGM ? await gm.request(MODULE_ID, REQUEST, { message: message.id, actors: others.map(a => a.uuid) }) : { ok: false, reason: "no-gm" };
+    if (r.ok) n += Number(r.value) || 0;
     else {
-      game.socket.emit(CHANNEL, { action: "applyEffects", message: message.id, actors: others.map(a => a.uuid), from: game.user.id });
-      n += others.length;
+      log().warn(`GM request ${REQUEST} refused: ${r.reason}`, { messageId: message.id });
+      ui.notifications.warn(r.reason === "no-gm" ? loc("noGM") : fmt("refused", { reason: r.reason }));
     }
   }
   if (n) ui.notifications.info(fmt("done", { count: n }));
   return n;
-}
-
-export function onApplySocket(data) {
-  if (data?.action !== "applyEffects" || !isWriter()) return;
-  const message = game.messages.get(data.message);
-  const actors = (data.actors ?? []).map(docFrom).map(d => d?.actor ?? d).filter(Boolean);
-  if (message && actors.length) applyHere(message, actors).catch(err => log().error("apply failed", err, { messageId: message.id }));
 }
 
 function button(label, onClick) {
@@ -307,7 +356,9 @@ export function refreshApplyBoxes() {
 }
 
 export function registerApply() {
-  game.socket?.on(CHANNEL, onApplySocket);
+  const gm = gmHelper();
+  if (gm) gm.register(MODULE_ID, REQUEST, { validate: validateApply, handler: handleApply, limit: 20 });
+  else log().warn(`usedtp Logger GM helper missing; ${REQUEST} works only for the GM`);
   for (const hook of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) Hooks.on(hook, refreshApplyBoxes);
 }
 

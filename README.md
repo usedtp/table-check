@@ -51,7 +51,7 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 
 ## Requirements
 - Foundry VTT v14, dnd5e 6.x.
-- usedtp Logger 1.1.2 or later.
+- usedtp Logger 1.8.0 or later.
 
 ## Errors and reports
 Errors go to usedtp Logger. Every Table Check strip on a card has Error and Unclear buttons. A live self-test runs once per version in the GM's browser.

@@ -167,4 +167,35 @@ ok(() => assert.equal(feetBetween(still, { parent: sc, x: 300, y: 0, width: 1, h
   ok(() => assert.deepEqual(calls, [], `live false: no icon or hover call: ${JSON.stringify(calls)}`));
 }
 
+// TC-15: the GM works card warnings out again; a player's browser could leave them out or claim they confirmed.
+{
+  globalThis.fromUuidSync = uuid => ({ "T.a": allyTok, "T.g": gobTok, "T.f": fighterTok })[uuid] ?? null;
+  const gm = { id: "gm", isGM: true };
+  const realUser = game.user, realUsers = game.users;
+  game.user = gm;
+  game.users = Object.assign([], { activeGM: gm });
+  const notices = [];
+  ui.notifications.warn = m => notices.push(m);
+  const writes = [];
+  const forged = (stored, confirmed) => ({ ...dmg([{ token: "T.g", name: "Goblin" }]), id: "c1", author: { isGM: false },
+    getFlag: (m, k) => ({ warnings: stored, confirmed })[k], update: async u => { writes.push(u); } });
+  hooks.createChatMessage[0](forged([], true));
+  ok(() => assert.equal(writes.length, 1, "GM writes the warnings the player left out"));
+  ok(() => assert.deepEqual(writes[0]["flags.table-check.warnings"].map(w => w.code), ["damageDiffers"]));
+  ok(() => assert.equal(writes[0]["flags.table-check.confirmed"], true, "player's Continue is kept"));
+  ok(() => assert.equal(notices.length, 1, "GM notice uses the GM's warnings"));
+  writes.length = 0;
+  hooks.createChatMessage[0](forged([{ code: "damageDiffers", names: ["Goblin"] }], false));
+  ok(() => assert.equal(writes.length, 0, "no write when they match"));
+  const clean = { ...dmg([{ token: "T.a", name: "Ally" }]), id: "c2", author: { isGM: false }, getFlag: (m, k) => ({ warnings: [{ code: "friendlyFire", names: ["X"] }], confirmed: true })[k], update: async u => { writes.push(u); } };
+  hooks.createChatMessage[0](clean);
+  ok(() => assert.deepEqual(writes[0], { "flags.table-check.warnings": [], "flags.table-check.confirmed": false }, "made-up warnings are cleared"));
+  game.users = Object.assign([], { activeGM: { id: "other" } });
+  writes.length = 0;
+  hooks.createChatMessage[0](forged([], true));
+  ok(() => assert.equal(writes.length, 0, "only the active GM writes"));
+  game.user = realUser;
+  game.users = realUsers;
+}
+
 console.log(`check: ${n} checks passed`);
