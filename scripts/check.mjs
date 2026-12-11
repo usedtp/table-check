@@ -1,8 +1,8 @@
 import { MODULE_ID, cfg, checksOn, promptPlayers, warnGM } from "./settings.mjs";
 import { log } from "./diag.mjs";
-import { analyze, targetKey, rangeCode } from "./rules.mjs";
+import { analyze, targetKey, rangeCode, closeCombat } from "./rules.mjs";
 import { pickTokens, setTargets, relevantFor, roundFeet } from "./picker.mjs";
-import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor, activityRange, rangeDistance } from "./world.mjs";
+import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor, activityRange, rangeDistance, rangedAttack, creaturesNear } from "./world.mjs";
 
 /*
  * Target warnings.
@@ -25,16 +25,21 @@ export function warningsFor(activity, actor, targetTokens, { from = null, scalin
   if (!src) source.side = actor?.hasPlayerOwner ? "friendly" : "hostile";
   const targets = targetTokens.map(t => tokenInfo(docOf(t)));
   const checks = checksOn();
+  let close = [];
   if (src && checks.outOfRange) {
     // A failure here must not lose the other warnings.
     try {
       const spec = activityRange(activity, attackMode);
       if (spec) targetTokens.forEach((t, i) => { targets[i].range = rangeCode(spec, rangeDistance(src, docOf(t))); });
+      // TC-17: a ranged attack with an enemy next to the attacker has Disadvantage.
+      if (rangedAttack(activity, attackMode)) close = closeCombat(source.side, creaturesNear(src));
     } catch (err) {
       log().error("range check failed", err, { activity: activity.uuid });
     }
   }
-  return analyze(kind, source, targets, checks);
+  const out = analyze(kind, source, targets, checks);
+  if (close.length) out.push({ code: "closeCombat", names: close });
+  return out;
 }
 
 function confirmedRecently(activity, key) {
@@ -107,6 +112,32 @@ function gate(activity, rerun) {
   return false;
 }
 
+/*
+ * Copies of a use's or attack's configs for running it again after the prompt (TC-12). Kept: everything the caller
+ * set (rollMode, advantage, situational parts, data). Dropped: what dnd5e builds again on the rerun, so the new
+ * targets count and no hook runs twice: targets, the dialog class and options, hook names, subject, target AC.
+ */
+export function rerunConfigs(kind, config, dialog, message) {
+  const clone = v => foundry.utils.deepClone(v ?? {});
+  const c = clone(config);
+  const d = clone(dialog);
+  const m = clone(message);
+  delete d.applicationClass;
+  delete d.sheet;
+  if (m.data?.system) delete m.data.system.targets;
+  if (kind === "use") {
+    delete m.hasConsumption;
+  } else {
+    delete c.hookNames;
+    delete c.subject;
+    delete c.target;
+    delete d.options;
+  }
+  d.configure ??= true;
+  m.create ??= true;
+  return [c, d, m];
+}
+
 /** The real activity on the actor's item (hooks get a clone). */
 const realActivity = activity => fromUuidSync(activity.uuid, { strict: false }) ?? activity;
 
@@ -127,13 +158,11 @@ export function retargetedTargets(message) {
 
 export function registerChecks() {
   // Must return false synchronously to stop the use, so no guard here.
+  // The rerun gets the caller's configs whole (TC-12), less what dnd5e builds again for the new targets.
   Hooks.on("dnd5e.preUseActivity", (activity, usageConfig, dialogConfig, messageConfig) => {
     try {
-      return gate(activity, () => realActivity(activity).use(
-        { ...usageConfig },
-        { configure: dialogConfig?.configure ?? true },
-        { create: messageConfig?.create ?? true }
-      ));
+      const again = rerunConfigs("use", usageConfig, dialogConfig, messageConfig);
+      return gate(activity, () => realActivity(activity).use(...again));
     } catch (err) {
       log().error("preUseActivity check failed", err);
     }
@@ -143,12 +172,8 @@ export function registerChecks() {
     try {
       const activity = config?.subject;
       if (activity?.type !== "attack") return;
-      const pick = ({ event, ability, ammunition, attackMode, mastery }) => ({ event, ability, ammunition, attackMode, mastery });
-      return gate(activity, () => realActivity(activity).rollAttack(
-        pick(config),
-        { configure: dialog?.configure ?? true },
-        { data: { system: { origin: foundry.utils.getProperty(message, "data.system.origin") } } }
-      ));
+      const again = rerunConfigs("attack", config, dialog, message);
+      return gate(activity, () => realActivity(activity).rollAttack(...again));
     } catch (err) {
       log().error("preRollAttack check failed", err);
     }

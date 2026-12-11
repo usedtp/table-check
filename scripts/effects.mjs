@@ -1,6 +1,6 @@
 import { MODULE_ID, cfg } from "./settings.mjs";
 import { log } from "./diag.mjs";
-import { isSelfTest } from "./world.mjs";
+import { isSelfTest, docFrom, L } from "./world.mjs";
 
 /** dnd5e moved some effect keys; read old and new the same way. */
 const LEGACY_KEYS = {
@@ -29,16 +29,11 @@ function normalizeKey(key) {
  * Effect data is prepared the same way dnd5e 6.x does (EffectApplicationElement#_prepareEffectData).
  */
 
-const loc = key => game.i18n.localize(`TCHK.effects.${key}`);
-const fmt = (key, data) => game.i18n.format(`TCHK.effects.${key}`, data);
+const loc = key => L(`effects.${key}`);
+const fmt = (key, data) => L(`effects.${key}`, data ?? {});
 const FLAG = "effectsApplied";
 const HOUR = 3600000;
 const SECONDS = { seconds: 1, minutes: 60, hours: 3600, days: 86400, rounds: 6, turns: 6 };
-
-function docFrom(uuid) {
-  if (!uuid) return null;
-  try { return fromUuidSync(uuid, { strict: false }) ?? null; } catch (err) { return null; }
-}
 
 const norm = s => String(s ?? "").toLowerCase().replace(/armour/g, "armor").replace(/[^a-z]/g, "");
 
@@ -276,14 +271,28 @@ function line(text, cls) {
   return p;
 }
 
+/*
+ * Marks a card whose effects all landed, so later renders skip the check. Only the active GM writes it, once, after
+ * the render hook has returned (TC-11): before, the GM and the author both wrote it from inside the render, and each
+ * write drew the card again.
+ */
+const marking = new Set();
+function markApplied(message) {
+  if (game.users?.activeGM?.id !== game.user.id || marking.has(message.id)) return;
+  marking.add(message.id);
+  setTimeout(() => {
+    const live = game.messages.get(message.id);
+    const done = live && !live.getFlag?.(MODULE_ID, FLAG) ? live.setFlag(MODULE_ID, FLAG, true) : null;
+    Promise.resolve(done).catch(err => log().warn("effects-applied flag not written", { messageId: message.id, error: err?.message })).finally(() => marking.delete(message.id));
+  }, 0);
+}
+
 /** The box under a spell or feature card. Shown to the GM and the card's author. */
 export function applyBox(message) {
   const c = checkCard(message);
   if (!c) return null;
   if (!c.problems.length && !c.noTargets) {
-    if (c.recipients.length && !message.getFlag?.(MODULE_ID, FLAG) && (message.isOwner || game.user.isGM)) {
-      message.setFlag(MODULE_ID, FLAG, true).catch(() => {});
-    }
+    if (c.recipients.length) markApplied(message);
     return null;
   }
   const box = document.createElement("div");
@@ -321,10 +330,14 @@ export function applyBox(message) {
   return box;
 }
 
+/*
+ * Every card is drawn on every client, so the cheap checks come first (TC-11): who this client is, then the flag,
+ * then the setting, and only then the actor and scene lookups.
+ */
 function eligible(message) {
-  if (!cfg.effectCheck || isSelfTest(message)) return false;
   if (!(game.user.isGM || message.isAuthor)) return false;
   if (message.getFlag?.(MODULE_ID, FLAG)) return false;
+  if (!cfg.effectCheck || isSelfTest(message)) return false;
   const card = cardEffects(message);
   if (!card) return false;
   return Date.now() - (message.timestamp ?? 0) < windowMs(card.effects);

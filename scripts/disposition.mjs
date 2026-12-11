@@ -1,7 +1,7 @@
 import { cfg } from "./settings.mjs";
 import { log } from "./diag.mjs";
 import { suggestDisposition } from "./rules.mjs";
-import { L, esc } from "./world.mjs";
+import { L, esc, inSandbox } from "./world.mjs";
 
 /*
  * Friendly Fire and Enemy buffed depend on token disposition. This finds tokens that look wrong
@@ -104,7 +104,7 @@ export function registerDisposition() {
     const mode = cfg.dispositionOnScene ?? "problems";
     const scene = canvas?.scene;
     if (!game.user.isGM || mode === "off" || !scene || shownScenes.has(scene.id)) return;
-    if (/usedtp self-test/.test(scene.name ?? "")) return;
+    if (inSandbox(scene)) return;
     shownScenes.add(scene.id);
     const rows = scan(scene);
     if (!rows.length) return;

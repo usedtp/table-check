@@ -1,7 +1,7 @@
 import { cfg } from "./settings.mjs";
 import { cardTodo } from "./effects.mjs";
 import { log } from "./diag.mjs";
-import { isSelfTest } from "./world.mjs";
+import { isSelfTest, docFrom, hpOf, L } from "./world.mjs";
 
 /*
  * GM to-do list: an orange bar at the top of the GM's screen whenever something needs the GM to apply it.
@@ -13,17 +13,12 @@ import { isSelfTest } from "./world.mjs";
  * cards made by usedtp self-tests are ignored.
  */
 
-const loc = key => game.i18n.localize(`TCHK.todo.${key}`);
-const fmt = (key, data) => game.i18n.format(`TCHK.todo.${key}`, data);
+const loc = key => L(`todo.${key}`);
+const fmt = (key, data) => L(`todo.${key}`, data ?? {});
 /** How long players get to click Apply before the GM is told. The self-test shortens these. */
 export const timing = { card: 20000, damage: 45000 };
 const items = new Map();
 let open = false;
-
-function docFrom(uuid) {
-  if (!uuid) return null;
-  try { return fromUuidSync(uuid, { strict: false }) ?? null; } catch (err) { return null; }
-}
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -57,6 +52,8 @@ function gone(item) {
 /** Drop items whose problem is gone. Runs when effects or actors change. */
 let pending = null;
 export function recheck() {
+  // Runs on every actor and effect change in the world; nothing to drop when the list is empty (TC-11).
+  if (!items.size) return;
   clearTimeout(pending);
   pending = setTimeout(() => {
     for (const [id, item] of items) {
@@ -140,9 +137,11 @@ function watchCard(message) {
   }, timing.card);
 }
 
-const hpOf = actor => {
-  const hp = actor?.system?.attributes?.hp;
-  return hp ? `${hp.value}|${hp.temp ?? 0}` : null;
+/** Current HP and temp HP as one value, to see whether damage was applied. */
+const hpKey = actor => {
+  if (!actor?.system?.attributes?.hp) return null;
+  const hp = hpOf(actor);
+  return `${hp.value}|${hp.temp}`;
 };
 
 /** Damage or healing against targets: if a target's hit points have not changed after a while, say so. */
@@ -154,7 +153,7 @@ function watchDamage(message) {
     return { name: t.name, actor, uuid: actor?.uuid };
   }).filter(t => t.actor);
   if (!targets.length) return;
-  const before = targets.map(t => hpOf(t.actor));
+  const before = targets.map(t => hpKey(t.actor));
   const damages = rolls.map(r => ({ value: r.total ?? 0, type: r.options?.type, properties: new Set(r.options?.properties ?? []) }));
   const total = damages.reduce((a, d) => a + d.value, 0);
   const healing = damages.every(d => ["healing", "temphp"].includes(d.type));
@@ -162,7 +161,7 @@ function watchDamage(message) {
   setTimeout(() => {
     if (!game.messages.get(message.id)) return;
     const live = t => docFrom(t.uuid);
-    const unchanged = targets.filter((t, i) => live(t) && hpOf(live(t)) === before[i]);
+    const unchanged = targets.filter((t, i) => live(t) && hpKey(live(t)) === before[i]);
     if (!unchanged.length || !total) return;
     const names = unchanged.map(t => t.name).join(", ");
     // With the card as origin, Table Check's ledger records it, so a later Retarget can undo it (TC-4).
@@ -175,7 +174,7 @@ function watchDamage(message) {
       lines: [fmt(healing ? "healingNotApplied" : "damageNotApplied", { total, types, names, who: message.speaker?.alias ?? "" }), loc(healing ? "healingWhy" : "damageWhy")],
       actions,
       actors: unchanged.map(t => t.uuid),
-      check: () => unchanged.some(t => live(t) && hpOf(live(t)) === before[targets.indexOf(t)])
+      check: () => unchanged.some(t => live(t) && hpKey(live(t)) === before[targets.indexOf(t)])
     });
   }, timing.damage);
 }

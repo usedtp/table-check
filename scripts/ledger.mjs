@@ -1,6 +1,7 @@
 import { MODULE_ID } from "./settings.mjs";
 import { log } from "./diag.mjs";
 import { undoHp } from "./rules.mjs";
+import { hpOf } from "./world.mjs";
 
 /*
  * Records every HP change dnd5e makes from a chat card (Apply in the damage tray), on the actor that took it:
@@ -10,12 +11,6 @@ import { undoHp } from "./rules.mjs";
 
 const KEEP_DAYS = 7;
 const pending = new Map();
-
-const hpOf = actor => {
-  const hp = actor.system?.attributes?.hp ?? {};
-  const src = actor.system?._source?.attributes?.hp ?? {};
-  return { value: hp.value ?? 0, temp: hp.temp ?? 0, tempmax: src.tempmax ?? 0, max: Number.isFinite(hp.max) ? hp.max : undefined };
-};
 
 export function registerLedger() {
   // Synchronous hook: only remember values here.

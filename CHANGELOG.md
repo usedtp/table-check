@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+- New warning, under the range check: a ranged attack with an enemy within 5 ft that is not Incapacitated gets the note "Disadvantage: ranged attack with an enemy within 5 ft" (2024 rules, Ranged Attacks in Close Combat). The roll is not changed. Hidden tokens are not counted, so the note never gives one away.
+- When a player clicks Continue on the target prompt, the attack or use now runs again with everything it started with: Roll Mode, Advantage or Disadvantage set by a macro or another module, and extra bonuses. Before, some of these were dropped.
+- Faster chat: cards are checked for the effect box only on the GM's and the author's screens, and the "all effects applied" mark is written once, by the GM, instead of by two browsers that redrew the card each time.
+- Self-test cards and scenes are now recognised by usedtp Logger's own check, not by a folder or scene name. No change in play.
+
 ## 0.9.0
 - Table Check now uses usedtp Logger's shared module logger. Error and Unclear reports carry the module's recent steps from usedtp Logger itself. No change in play.
 - The live self-test is split into parts (warnings, retarget, advantage, dispositions, todo, effects, picker), so a failed part can be run again on its own, and it can be tried from a branch before a release.

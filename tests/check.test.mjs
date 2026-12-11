@@ -15,6 +15,12 @@ globalThis.game = {
   users: []
 };
 globalThis.canvas = { tokens: { controlled: [] } };
+// foundry.utils.deepClone: plain objects and arrays copied, anything else (activities, events) kept as is.
+function deepClone(v) {
+  if (Array.isArray(v)) return v.map(deepClone);
+  if (v && typeof v === "object" && v.constructor === Object) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deepClone(x)]));
+  return v;
+}
 // usedtp Logger 1.9.0 adapter: scripts/diag.mjs asks UsedtpLogger.forModule for the logger.
 const testLogger = {
   debug() {}, info() {}, warn() {}, unclear() {},
@@ -25,7 +31,7 @@ const testLogger = {
 globalThis.UsedtpLogger = { forModule: () => testLogger };
 globalThis.ui = { notifications: { warn() {}, info() {} } };
 globalThis.fromUuidSync = () => null;
-globalThis.foundry = { applications: { api: { DialogV2: { wait: async () => { dialogs++; return dialogAnswer; } } } }, utils: { getProperty: (o, p) => p.split(".").reduce((a, k) => a?.[k], o) } };
+globalThis.foundry = { applications: { api: { DialogV2: { wait: async () => { dialogs++; return dialogAnswer; } } } }, utils: { getProperty: (o, p) => p.split(".").reduce((a, k) => a?.[k], o), deepClone } };
 
 const { registerChecks, warningsFor, cardFlags, retargetedTargets } = await import("../scripts/check.mjs");
 registerChecks();
@@ -90,6 +96,34 @@ settings.warnMode = "both";
 pre(broken, {}, {}, {});
 ok(() => assert.ok(loggerCalls.some(([m]) => m === "target check failed"), "error logged"));
 
+// TC-12: Continue reruns the attack with the caller's configs; only what dnd5e builds again is dropped.
+{
+  let args = null;
+  dialogAnswer = "go";
+  game.user.targets = new Set([{ document: allyTok }]);
+  const attackAct = { ...activity, uuid: "A.tc12", rollAttack: async (...a) => { args = a; } };
+  const config = { subject: attackAct, hookNames: ["attack", "d20Test", ""], target: 12, rolls: [{ parts: ["1d4"], options: { advantage: true } }], event: new (class PointerEventLike { type = "click"; })() };
+  const dialog = { configure: false, applicationClass: class {}, options: { position: {} } };
+  const message = { rollMode: "blindroll", data: { flavor: "x", system: { origin: "O.1", targets: [{ token: "T.a" }] } } };
+  const preAttack = hooks["dnd5e.preRollAttackV2"][0];
+  ok(() => assert.equal(preAttack(config, dialog, message), false, "attack stopped while the prompt is open"));
+  await new Promise(r => setTimeout(r, 10));
+  const [c, d, m] = args;
+  ok(() => assert.deepEqual(c.rolls, [{ parts: ["1d4"], options: { advantage: true } }], "situational part and advantage kept"));
+  ok(() => assert.equal(c.event, config.event, "event kept"));
+  ok(() => assert.ok(!("hookNames" in c) && !("subject" in c) && !("target" in c), "hook names, subject and target AC rebuilt"));
+  ok(() => assert.deepEqual(d, { configure: false }, "dialog keeps configure"));
+  ok(() => assert.equal(m.rollMode, "blindroll", "roll mode kept"));
+  ok(() => assert.deepEqual(m.data, { flavor: "x", system: { origin: "O.1" } }, "targets dropped, origin kept"));
+  ok(() => assert.notEqual(c.rolls, config.rolls, "a copy, not the hook's object"));
+
+  let useArgs = null;
+  const useAct = { ...activity, uuid: "A.tc12use", use: async (...a) => { useArgs = a; } };
+  pre(useAct, { consume: false, spell: { slot: "spell2" } }, { configure: false, applicationClass: class {} }, { create: false, rollMode: "gmroll", hasConsumption: true, data: { system: { targets: [] } } });
+  await new Promise(r => setTimeout(r, 10));
+  ok(() => assert.deepEqual(useArgs, [{ consume: false, spell: { slot: "spell2" } }, { configure: false }, { create: false, rollMode: "gmroll", data: { system: {} } }], "use keeps slot, roll mode and create"));
+}
+
 // After a retarget, later damage takes the card's targets, not the roller's map targets.
 const goblinT = [{ token: "T.g", name: "Goblin" }];
 const card = (type, flagged) => ({ id: type, type, system: { targets: goblinT }, getFlag: () => (flagged ? { at: 1 } : undefined) });
@@ -122,6 +156,30 @@ settings.outOfRange = true;
 const failing = { ...placed("Bad", "T.4", 6), getOccupiedGridSpaceOffsets: () => { throw new Error("grid"); } };
 ok(() => assert.equal(warningsFor(longbow, shooter, [failing]).length, 0));
 ok(() => assert.ok(loggerCalls.some(([m]) => m === "range check failed"), "range error logged"));
+
+// TC-17: Ranged Attacks in Close Combat. A visible enemy within 5 ft that is not Incapacitated gives a note.
+{
+  const near = (name, col, { disposition = -1, statuses = [], hp = 7, hidden = false } = {}) => {
+    const t = placed(name, `T.${name}`, col);
+    return { ...t, id: name, disposition, hidden, actor: { ...t.actor, statuses: new Set(statuses), system: { attributes: { hp: { value: hp } } } } };
+  };
+  const target = placed("Far", "T.2", 4);
+  scene.tokens = [archer, near("Orc", 2)];
+  ok(() => assert.deepEqual(warningsFor(longbow, shooter, [target], { countKnown: false }).map(w => [w.code, w.names.join()]), [["longRange", "Far"], ["closeCombat", "Orc"]]));
+  for (const [why, other] of [["ally", near("Pal", 2, { disposition: 1 })], ["stunned", near("Orc", 2, { statuses: ["stunned"] })],
+    ["unconscious", near("Orc", 2, { statuses: ["unconscious"] })], ["0 HP", near("Orc", 2, { hp: 0 })], ["hidden", near("Orc", 2, { hidden: true })], ["10 ft", near("Orc", 3)]]) {
+    scene.tokens = [archer, other];
+    ok(() => assert.ok(!warningsFor(longbow, shooter, [target], { countKnown: false }).some(w => w.code === "closeCombat"), `no note: ${why}`));
+  }
+  scene.tokens = [archer, near("Orc", 2)];
+  const javelin = { ...longbow, uuid: "A.jav", item: { name: "Javelin", type: "weapon", system: { attackType: "melee", properties: new Set(["thr"]), range: { value: 30, long: 120, units: "ft" } } }, validAttackTypes: new Set(["melee"]) };
+  ok(() => assert.ok(!warningsFor(javelin, shooter, [target], { countKnown: false }).some(w => w.code === "closeCombat"), "thrown weapon, mode not chosen: melee"));
+  ok(() => assert.ok(warningsFor(javelin, shooter, [target], { countKnown: false, attackMode: "thrown" }).some(w => w.code === "closeCombat"), "thrown: note"));
+  settings.outOfRange = false;
+  ok(() => assert.ok(!warningsFor(longbow, shooter, [target]).some(w => w.code === "closeCombat"), "range check off: no note"));
+  settings.outOfRange = true;
+  delete scene.tokens;
+}
 
 // TC-5: one distance for range, Prone and auto-crit: rangeDistance (grid rule, elevation, saved position).
 {

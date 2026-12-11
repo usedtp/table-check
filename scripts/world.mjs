@@ -7,6 +7,19 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;"
 
 export const docOf = t => t?.document ?? t ?? null;
 
+/** A document by uuid, or null; never throws. */
+export function docFrom(uuid) {
+  if (!uuid) return null;
+  try { return fromUuidSync(uuid, { strict: false }) ?? null; } catch { return null; }
+}
+
+/** Hit points as the ledger stores them; tempmax from the source, without effects. */
+export function hpOf(actor) {
+  const hp = actor?.system?.attributes?.hp ?? {};
+  const src = actor?.system?._source?.attributes?.hp ?? {};
+  return { value: hp.value ?? 0, temp: hp.temp ?? 0, tempmax: src.tempmax ?? 0, max: Number.isFinite(hp.max) ? hp.max : undefined };
+}
+
 /** The token the actor acts from: a controlled one of theirs, else the first on the viewed scene. */
 export function sourceToken(actor) {
   if (!actor) return null;
@@ -77,6 +90,29 @@ export function activityRange(activity, mode = null) {
 }
 
 /**
+ * True when this roll is a ranged attack: a ranged spell or feature attack, a ranged-only weapon, or a weapon thrown
+ * or shot (the mode says so). A melee-and-thrown weapon whose mode is not known yet counts as melee.
+ */
+export function rangedAttack(activity, mode = null) {
+  if (activity?.type !== "attack") return false;
+  const item = activity.item;
+  if (item?.type !== "weapon") return activity.attack?.type?.value === "ranged";
+  if (mode) return mode.startsWith("thrown") || mode === "ranged";
+  return item.system?.attackType === "ranged";
+}
+
+/** Visible creatures on the source's scene with their distance from it, for the close-combat check. */
+export function creaturesNear(src) {
+  const out = [];
+  for (const t of src?.parent?.tokens ?? []) {
+    if (t === src || t.id === src.id || t.hidden || !t.actor) continue;
+    const hp = t.actor.system?.attributes?.hp?.value;
+    out.push({ name: t.name, side: side(t.disposition ?? 0), hp: Number.isFinite(hp) ? hp : null, statuses: t.actor.statuses ?? new Set(), feet: rangeDistance(src, t) });
+  }
+  return out;
+}
+
+/**
  * Feet from one token's edge to another's, measured by the scene's grid (its diagonal rule and elevation count).
  * Counts from a space next to one creature into the space of the other, so adjacent is 5 ft. null = cannot tell.
  */
@@ -142,6 +178,12 @@ export const gmIds = () => game.users.filter(u => u.isGM).map(u => u.id);
 
 /* usedtp Logger self-tests make actors and scenes in this folder. Their cards are not real play. */
 export const SELF_TEST_FOLDER = "usedtp self-test";
+
+/** usedtp Logger's own sandbox check (TC-13); the folder name only when the logger is not loaded. */
+export function inSandbox(doc) {
+  const check = globalThis.UsedtpLogger?.selfTest?.isSandbox;
+  return typeof check === "function" ? !!check(doc) : doc?.folder?.name === SELF_TEST_FOLDER;
+}
 /** Set by Table Check's own self-test, which needs its checks to run on test cards. */
 export const ownTest = { on: false };
 
@@ -152,14 +194,14 @@ export function isSelfTestActor(actor) {
   if (ownTest.on || !actor) return false;
   const base = actor.isToken ? game.actors?.get(actor.token?.actorId) : actor;
   if (onBench(base ?? actor)) return false;
-  return (base ?? actor)?.folder?.name === SELF_TEST_FOLDER;
+  return inSandbox(base ?? actor);
 }
 
 export function isSelfTest(message) {
   if (ownTest.on || !message) return false;
   const scene = message.speaker?.scene ? game.scenes?.get(message.speaker.scene) : null;
   if (onBench(scene)) return false;
-  if (scene?.folder?.name === SELF_TEST_FOLDER) return true;
+  if (scene && inSandbox(scene)) return true;
   let actor = null;
   try { actor = message.getAssociatedActor?.() ?? null; } catch (err) { actor = null; }
   actor ??= message.speaker?.actor ? game.actors?.get(message.speaker.actor) : null;
