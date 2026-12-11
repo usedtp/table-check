@@ -59,11 +59,9 @@ test("a failure halfway still writes what was done on the card, then reports it 
 });
 
 test("to-do bar Apply passes the card as origin, so the ledger can record it (TC-4)", async () => {
-  globalThis.document = fakeDocument();
   todo.timing.damage = 0;
   class DamageRoll { constructor() { this.total = 6; this.options = { type: "fire" }; } }
   const dmg = env.card({ type: "damage", author: "p1", targets: [gobTok] });
-  dmg.isRoll = true;
   dmg.rolls = [new DamageRoll()];
   todo.onCreateMessage(dmg);
   await new Promise(r => setTimeout(r, 5));
@@ -74,8 +72,3 @@ test("to-do bar Apply passes the card as origin, so the ledger can record it (TC
   assert.equal(applied[0].options.multiplier, 0.5);
   todo.removeItem(item.id);
 });
-
-function fakeDocument() {
-  const el = () => ({ children: [], append(...c) { this.children.push(...c); }, replaceChildren() { this.children = []; }, addEventListener() {}, remove() {} });
-  return { getElementById: () => null, createElement: el, body: el(), querySelector: () => null, querySelectorAll: () => [] };
-}

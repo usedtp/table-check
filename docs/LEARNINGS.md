@@ -4,10 +4,12 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 
 ## CI and tests
 - CI is the shared usedtp workflow, pinned by SHA in .github/workflows/check.yml (both the `uses` SHA and `ci-ref`); the required status check is named "check / check". release.yml runs it before publishing. `npm install` once before `npm test`. (2026-12-11)
-- `npm test` runs every tests/*.test.mjs with `node --test`, each file in its own process, so a new test file needs no package.json edit. The four older files (rules, diag, check, scenarios) are plain scripts with their own mocks; they count as one test each. (2026-12-11)
-- New tests use tests/helpers/world.mjs: the shared kit plus actors (HP, effects, owners), tokens, chat cards (author, whisper, blind, visible), fromUuidSync and the real usedtp Logger GM helper from node_modules. (2026-12-11)
+- `npm test` runs every tests/*.test.mjs with `node --test`, each file in its own process, so a new test file needs no package.json edit. `npm run check` runs what CI runs (syntax, lint with no-undef, tests, module.json, coverage), lint tools included; no scratch eslint setup needed. (2026-12-11, logger bd31fd3)
+- Every test builds its world with tests/helpers/world.mjs `setup()`: kit v2 `installWorld` (real-shaped documents, hooks fire on create/update/delete, permissions, fromUuidSync, UsedtpLogger.forModule, the real GM helper) plus dnd5e bits: HP, statuses, hasPlayerOwner, card activities, a bare `document` and a DialogV2 that takes queued answers (`env.dialogAnswers`). Lines marked `KIT-GAP:` are what the kit lacks. No test file mocks game, ui, Hooks, foundry or CONFIG. (2026-12-11)
+- Kit v2 fires document hooks, so applying an effect now runs effects.mjs `refreshApplyBoxes` (a 300 ms timer that reads `document`). A test that blanks `document` or ends quickly must fake setTimeout and run or reset the timers. (2026-12-11, tests/lows.test.mjs, failed until fixed)
+- Kit v2 `update()` diffs like Foundry: a flag set to the value it already has is not in the update's changes. Assert on the document's flags after the write, not on the changes. (2026-12-11, tests/check.test.mjs TC-15, failed until fixed)
+- Kit v2 gives `UsedtpLogger.selfTest.isSandbox` (always false). To test the folder-name fallback, `delete UsedtpLogger.selfTest` first. (2026-12-11, tests/lows.test.mjs)
 - The committed module.json `download` pointed at release 0.1.0; release.yml rewrites it at publish, so only the repo copy was stale. Fixed to the current version in the CI change. (2026-12-11, TC-10)
-- Run lint locally: install eslint@9.39.1 and @eslint/js@9.39.1 in a scratch folder, copy node_modules/usedtp-logger/ci/eslint.config.mjs next to it, run its eslint with `-c` on scripts and tests. (2026-12-11)
 
 ## GM requests (0.7.0)
 - Player to GM: the effect Apply uses `UsedtpLogger.gm` request "applyEffects" (effects.mjs). `validateApply` rejects unknown keys, and accepts only the card's author, a card the sender can see, inside its check window, for creatures in `allowedFor` (card targets, caster for Apply to caster, the sender's own `user.targets` on a card with no targets). No socket listener is left. (2026-12-11, tests/effects-gm.test.mjs)
@@ -25,7 +27,6 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - `undoHp` caps HP at `max + tempmax` only when `current.max` is given; ledger.mjs passes dnd5e `hp.max` (without tempmax). (2026-12-11)
 - `targetModes(statuses, null)` treats null as within 5 ft (`null <= 5` is true). `modesAgainst` passes `rangeDistance(...) ?? Infinity`; never hand it a raw rangeDistance result. (2026-12-11, bug found while removing feetBetween)
 - `feetBetween` and `gapFeet` are gone; use `rangeDistance` (world.mjs). picker `relevantFor` takes the distance function and keeps tokens whose distance is null. (2026-12-11)
-- The old diag.mjs caches the first logger it finds for the whole process, so a Node test file that calls setup() twice logs into the first env. Replaced by the template in item 12; until then do not assert on env.logged after the first test. (2026-12-11)
 
 ## Self-test settings (0.8.1)
 - The self-test sets its values with `withTestSettings` (settings.mjs): `cfg` reads them first, in this browser only, and they are dropped in `finally`. Never `game.settings.set` a Table Check setting from the suite. Code that needs a setting reads `cfg`, not `game.settings.get`, or the test values are missed. (2026-12-11, tests/selftest-settings.test.mjs)
