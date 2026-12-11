@@ -165,8 +165,10 @@ function watchDamage(message) {
     const unchanged = targets.filter((t, i) => live(t) && hpOf(live(t)) === before[i]);
     if (!unchanged.length || !total) return;
     const names = unchanged.map(t => t.name).join(", ");
-    const actions = [{ label: loc(healing ? "applyHealing" : "applyFull"), run: () => Promise.all(unchanged.map(t => live(t)?.applyDamage(damages))) }];
-    if (!healing) actions.push({ label: loc("applyHalf"), run: () => Promise.all(unchanged.map(t => live(t)?.applyDamage(damages, { multiplier: 0.5 }))) });
+    // With the card as origin, Table Check's ledger records it, so a later Retarget can undo it (TC-4).
+    const applyAll = multiplier => Promise.all(unchanged.map(t => live(t)?.applyDamage(damages, { multiplier, isDelta: true, origin: game.messages.get(message.id) })));
+    const actions = [{ label: loc(healing ? "applyHealing" : "applyFull"), run: () => applyAll(1) }];
+    if (!healing) actions.push({ label: loc("applyHalf"), run: () => applyAll(0.5) });
     addItem({
       id: `dmg-${message.id}`,
       message: message.id,

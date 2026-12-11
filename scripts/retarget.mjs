@@ -104,63 +104,83 @@ export async function retarget(message, { tokens = [...game.user.targets].map(t 
   const notes = [];
   const undo = cfg.retargetApplied === "undo";
   const undone = { hp: [], effects: [] };
+  let step = "cards";
+  let failure = null;
+  try {
+    // 1. Move the saved targets. Every card update is worked out before anything is written, and cards are
+    // written before HP is touched, so a refused card update changes no creature (TC-3).
+    const descriptors = describe(tokens);
+    const cardUpdates = [];
+    for (const m of p.targeted) {
+      const update = { "system.targets": descriptors };
+      if (m.type === "attack") Object.assign(update, await attackUpdate(m, p, notes));
+      cardUpdates.push([m, update]);
+    }
+    for (const [m, update] of cardUpdates) await m.update(update);
 
-  // 1. Undo what reached creatures that are no longer targets.
-  if (undo) {
-    for (const r of p.removed) {
-      if (r.hp.length && r.actor) {
-        const res = await undoFor(r.actor, p.all.map(m => m.id));
-        if (res) {
-          undone.hp.push(...res.entries);
-          notes.push(L("note.undoHp", { name: r.name, change: res.change > 0 ? `+${res.change}` : res.change }));
+    // 2. Undo what reached creatures that are no longer targets.
+    step = "undo";
+    if (undo) {
+      for (const r of p.removed) {
+        if (r.hp.length && r.actor) {
+          const res = await undoFor(r.actor, p.all.map(m => m.id));
+          if (res) {
+            undone.hp.push(...res.entries);
+            notes.push(L("note.undoHp", { name: r.name, change: res.change > 0 ? `+${res.change}` : res.change }));
+          }
+        }
+        if (r.effects.length) {
+          await r.actor.deleteEmbeddedDocuments("ActiveEffect", r.effects.map(e => e.id));
+          undone.effects.push(...r.effects.map(e => e.system?.origin?.profile ?? e.id));
+          notes.push(L("note.undoFx", { name: r.name, effects: r.effects.map(e => e.name).join(", ") }));
         }
       }
-      if (r.effects.length) {
-        undone.effects.push(...r.effects.map(e => e.system?.origin?.profile ?? e.id));
-        await r.actor.deleteEmbeddedDocuments("ActiveEffect", r.effects.map(e => e.id));
-        notes.push(L("note.undoFx", { name: r.name, effects: r.effects.map(e => e.name).join(", ") }));
+      if (p.saves.length) await ChatMessage.implementation.deleteDocuments(p.saves.map(m => m.id));
+    } else {
+      for (const r of p.removed) {
+        if (r.hp.length || r.effects.length) notes.push(L("note.keptApplied", { name: r.name }));
       }
     }
-    if (p.saves.length) await ChatMessage.implementation.deleteDocuments(p.saves.map(m => m.id));
-  } else {
-    for (const r of p.removed) {
-      if (r.hp.length || r.effects.length) notes.push(L("note.keptApplied", { name: r.name }));
+
+    // 3. Apply to the new targets what was undone from the old ones.
+    step = "reapply";
+    if (undo) {
+      if (undone.hp.length) await reapplyDamage(p, undone.hp, notes);
+      if (undone.effects.length) await reapplyEffects(p, undone.effects, notes);
     }
+    if (p.origin.type === "usage" && p.origin.getAssociatedActivity?.()?.type === "save") {
+      const unsaved = p.diff.added.filter(u => !p.origin.system?.outcomes?.has?.(u));
+      if (unsaved.length) notes.push(L("note.needSave", { names: unsaved.map(u => fromUuidSync(u, { strict: false })?.name ?? "?").join(", ") }));
+    }
+
+    // 4. Fresh warnings on every card.
+    step = "warnings";
+    for (const m of p.targeted) {
+      const fresh = game.messages.get(m.id);
+      if (!fresh) continue;
+      const flags = cardFlags(fresh);
+      await fresh.update({ [`flags.${MODULE_ID}.warnings`]: flags?.warnings ?? [] });
+    }
+  } catch (err) {
+    failure = err;
+    notes.push(L("note.failed", { step: L(`note.step.${step}`), error: err?.message ?? String(err) }));
+    log().error("retarget failed", err, { message: message.id, step, undoneHp: undone.hp, undoneEffects: undone.effects });
   }
 
-  // 2. Move the saved targets.
-  const descriptors = describe(tokens);
-  for (const m of p.targeted) {
-    const update = { "system.targets": descriptors };
-    if (m.type === "attack") Object.assign(update, await attackUpdate(m, p, notes));
-    await m.update(update);
-  }
-
-  // 3. Apply to the new targets what was undone from the old ones.
-  if (undo) {
-    if (undone.hp.length) await reapplyDamage(p, undone.hp, notes);
-    if (undone.effects.length) await reapplyEffects(p, undone.effects, notes);
-  }
-  if (p.origin.type === "usage" && p.origin.getAssociatedActivity?.()?.type === "save") {
-    const unsaved = p.diff.added.filter(u => !p.origin.system?.outcomes?.has?.(u));
-    if (unsaved.length) notes.push(L("note.needSave", { names: unsaved.map(u => fromUuidSync(u, { strict: false })?.name ?? "?").join(", ") }));
-  }
-
-  // 4. Fresh warnings on every card, and a record on the card that was clicked.
-  for (const m of p.targeted) {
-    const fresh = game.messages.get(m.id);
-    if (!fresh) continue;
-    const flags = cardFlags(fresh);
-    await fresh.update({ [`flags.${MODULE_ID}.warnings`]: flags?.warnings ?? [] });
-  }
+  // A record on the card that was clicked, also after a failure, so the GM can see what was already done.
   const record = {
     at: Date.now(), by: game.user.id,
     from: p.diff.removed.map(u => fromUuidSync(u, { strict: false })?.name ?? "?"),
     to: p.diff.added.map(u => fromUuidSync(u, { strict: false })?.name ?? "?"),
-    notes
+    notes, ...(failure ? { failed: step } : {})
   };
-  await game.messages.get(message.id)?.update({ [`flags.${MODULE_ID}.retarget`]: record });
+  try {
+    await game.messages.get(message.id)?.update({ [`flags.${MODULE_ID}.retarget`]: record });
+  } catch (err) {
+    log().error("retarget record failed", err, { message: message.id, record });
+  }
   log().info("retarget", { message: message.id, chain: p.all.map(m => m.id), ...record });
+  if (failure) throw failure;
   return record;
 }
 
@@ -256,7 +276,9 @@ async function reapplyDamage(p, undoneEntries, notes) {
         notes.push(L("note.missNoDamage", { name: token?.name ?? actor.name }));
         continue;
       }
-      let multiplier = entry.multiplier ?? 1;
+      // The old target's tray multiplier (half, double) was picked for that creature, not this one (TC-18).
+      let multiplier = 1;
+      if (!msg.system?.onSave && (entry.multiplier ?? 1) !== 1) notes.push(L("note.multiplierReset", { name: token?.name ?? actor.name, multiplier: entry.multiplier }));
       if (msg.system?.onSave) {
         const m = saveMultiplier(msg.system.onSave, p.origin.system?.outcomes?.get?.(uuid));
         if (m === null) {

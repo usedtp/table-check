@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+- Retarget no longer pushes hit points above the maximum. Before, damage undone from a creature that had since been healed left it over its maximum.
+- Retarget moves the targets on the cards first, then undoes and applies damage and effects. If something fails partway, the card still shows what was already done and which step stopped, so you can finish by hand.
+- Damage or healing applied from the GM to-do bar (Apply full, Apply half, Apply healing) is now recorded, so Retarget can undo it.
+- One distance rule everywhere: Prone Advantage, Paralyzed and Unconscious Critical Hits and the distances in the Fix targets list now use the scene's grid rule and elevation, like the range check. A Prone creature 30 ft overhead no longer counts as within 5 ft.
+- Retarget applies damage to a new target at full value on attack cards. Before, it reused the half or double the GM had picked for the old target; the card now notes it instead.
+
 ## 0.7.1
 - Fix targets list, for players: a token whose side is Secret now shows as Hostile, so the list no longer tells players its side is hidden. Only creatures the player can see on the map right now are listed. Before, every creature on a scene the player was not viewing was listed. The GM's list is unchanged.
 

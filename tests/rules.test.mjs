@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { classify, analyze, side, diffTargets, targetModes, newMode, adjustD20, gapFeet, suggestDisposition, undoHp, saveMultiplier, rangeSpec, rangeCode, ADV, DIS, NORMAL } from "../scripts/rules.mjs";
+import { classify, analyze, side, diffTargets, targetModes, newMode, adjustD20, suggestDisposition, undoHp, saveMultiplier, rangeSpec, rangeCode, ADV, DIS, NORMAL } from "../scripts/rules.mjs";
 
 let n = 0;
 const ok = (fn, name) => { fn(); n++; void name; };
@@ -71,10 +71,6 @@ ok(() => assert.deepEqual(adjustD20([15, 7], NORMAL).results[0], { result: 15, a
 ok(() => assert.deepEqual(adjustD20([11, 11], ADV).results.filter(r => r.active).length, 1));
 
 // Distance
-ok(() => assert.equal(gapFeet({ x: 0, y: 0, w: 1, h: 1 }, { x: 1, y: 0, w: 1, h: 1 }), 5));
-ok(() => assert.equal(gapFeet({ x: 0, y: 0, w: 1, h: 1 }, { x: 1, y: 1, w: 1, h: 1 }), 5));
-ok(() => assert.equal(gapFeet({ x: 0, y: 0, w: 1, h: 1 }, { x: 3, y: 0, w: 1, h: 1 }), 15));
-ok(() => assert.equal(gapFeet({ x: 0, y: 0, w: 2, h: 2 }, { x: 2, y: 0, w: 1, h: 1 }), 5));
 
 // Disposition
 ok(() => assert.deepEqual(suggestDisposition({ disposition: -1, playerOwned: true, inCombat: false }), { to: 1, reason: "playerOwned" }));
@@ -87,6 +83,11 @@ ok(() => assert.equal(suggestDisposition({ disposition: 1, playerOwned: false, i
 ok(() => assert.deepEqual(undoHp({ value: 20, temp: 0, tempmax: 0 }, { before: { value: 25, temp: 3, tempmax: 0 }, after: { value: 20, temp: 0, tempmax: 0 } }), { value: 25, temp: 3, tempmax: 0 }));
 ok(() => assert.deepEqual(undoHp({ value: 18, temp: 0, tempmax: 0 }, { before: { value: 25, temp: 0, tempmax: 0 }, after: { value: 20, temp: 0, tempmax: 0 } }), { value: 23, temp: 0, tempmax: 0 }), "later changes kept");
 ok(() => assert.deepEqual(undoHp({ value: 30, temp: 0, tempmax: 0 }, { before: { value: 22, temp: 0, tempmax: 0 }, after: { value: 30, temp: 0, tempmax: 0 } }).value, 22), "healing undone");
+// TC-2: undone damage never lifts HP above the maximum (2024 PHB), counting tempmax.
+ok(() => assert.equal(undoHp({ value: 30, temp: 0, tempmax: 0, max: 30 }, { before: { value: 30, temp: 0, tempmax: 0 }, after: { value: 20, temp: 0, tempmax: 0 } }).value, 30), "healed to full, then undo: capped at max");
+ok(() => assert.equal(undoHp({ value: 34, temp: 0, tempmax: 5, max: 30 }, { before: { value: 30, temp: 0, tempmax: 0 }, after: { value: 20, temp: 0, tempmax: 0 } }).value, 35), "cap includes tempmax");
+ok(() => assert.equal(undoHp({ value: 35, temp: 0, tempmax: 5, max: 30 }, { before: { value: 35, temp: 0, tempmax: 0 }, after: { value: 35, temp: 0, tempmax: 5 } }).value, 30), "undoing a tempmax gain lowers the cap");
+ok(() => assert.equal(undoHp({ value: 25, temp: 0, tempmax: 0 }, { before: { value: 30, temp: 0, tempmax: 0 }, after: { value: 20, temp: 0, tempmax: 0 } }).value, 35), "no max known: no cap");
 
 // Save multiplier
 ok(() => { assert.equal(saveMultiplier("half", "success"), 0.5); assert.equal(saveMultiplier("none", "success"), 0); assert.equal(saveMultiplier("half", "failure"), 1); assert.equal(saveMultiplier("half", undefined), null); assert.equal(saveMultiplier(null, undefined), 1); });

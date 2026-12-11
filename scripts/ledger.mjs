@@ -14,7 +14,7 @@ const pending = new Map();
 const hpOf = actor => {
   const hp = actor.system?.attributes?.hp ?? {};
   const src = actor.system?._source?.attributes?.hp ?? {};
-  return { value: hp.value ?? 0, temp: hp.temp ?? 0, tempmax: src.tempmax ?? 0 };
+  return { value: hp.value ?? 0, temp: hp.temp ?? 0, tempmax: src.tempmax ?? 0, max: Number.isFinite(hp.max) ? hp.max : undefined };
 };
 
 export function registerLedger() {
@@ -63,7 +63,7 @@ export async function undoFor(actor, messageIds) {
   if (!entries.length) return null;
   let hp = hpOf(actor);
   const start = hp.value + hp.temp;
-  for (const e of entries) hp = undoHp(hp, e);
+  for (const e of entries) hp = { ...undoHp(hp, e), max: hp.max };
   const update = {
     "system.attributes.hp.value": hp.value,
     "system.attributes.hp.temp": hp.temp,

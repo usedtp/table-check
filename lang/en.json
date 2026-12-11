@@ -127,7 +127,15 @@
       "modesDiffer": "The new targets give different Advantage. The roll was not changed.",
       "modeUnsure": "Rolled with {from}; the module cannot tell whether that came from the old target. The roll was not changed.",
       "modeFlag": "Should be {to}, not {from} ({why}).",
-      "modeAdjusted": "{from} changed to {to} ({why}). First d20 kept ({first}). New total {total}."
+      "modeAdjusted": "{from} changed to {to} ({why}). First d20 kept ({first}). New total {total}.",
+      "failed": "Retarget stopped while {step}: {error}. The notes above say what was already done; fix the rest by hand.",
+      "step": {
+        "cards": "moving the targets on the cards",
+        "undo": "undoing damage and effects on the old targets",
+        "reapply": "applying to the new targets",
+        "warnings": "checking the cards again"
+      },
+      "multiplierReset": "{name}: damage applied in full. The old target's damage was multiplied by {multiplier}; apply that by hand from the tray if it also fits {name}."
     },
     "mode": {
       "adv": "Advantage",
