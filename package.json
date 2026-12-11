@@ -5,9 +5,10 @@
   "description": "Foundry VTT module. package.json exists only to run the tests; it is not shipped in the release zip.",
   "scripts": {
     "test": "node --test --test-reporter=usedtp-logger/test-reporter tests/*.test.mjs",
-    "test:verbose": "node --test tests/*.test.mjs"
+    "test:verbose": "node --test tests/*.test.mjs",
+    "check": "node node_modules/usedtp-logger/ci/check.mjs"
   },
   "devDependencies": {
-    "usedtp-logger": "github:usedtp/usedtp-logger#69d9ec2bfbfa5b58ce7908d64f58f669558da2af"
+    "usedtp-logger": "github:usedtp/usedtp-logger#bd31fd3cf69bd6814710fae4e8a224c7ddfada7c"
   }
 }

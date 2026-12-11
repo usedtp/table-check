@@ -1,132 +1,82 @@
-// Foundry globals for table-check Node tests: the shared usedtp test kit plus the documents table-check reads
-// (actors with effects and HP, tokens, chat cards, fromUuidSync) and the real usedtp Logger GM helper.
-// New tests build on this; the older test files keep their own small mocks until an item changes them.
-import { installFoundry } from "usedtp-logger/test-kit";
-import { registerGMRequest, requestGM, _reset as resetGMRequests } from "../../node_modules/usedtp-logger/scripts/gm-request.mjs";
+// Foundry globals for table-check Node tests: usedtp test kit v2 (installWorld: real-shaped documents, hooks,
+// permissions, uuids, Roll, UsedtpLogger.forModule and the real GM request helper) plus the dnd5e bits Table Check
+// reads (hit points, statuses, chat card activities). Every test file builds its world through setup().
+import { installWorld } from "usedtp-logger/test-kit";
 import { registerSettings } from "../../scripts/settings.mjs";
 
 /**
  * A clean world: GM "gm" (active GM), players "p1" and "p2". game.user starts as the GM.
- * env.actor(), env.token(), env.card() add documents that fromUuidSync and game.messages find.
+ * One scene, not on the canvas, holds every token. env.actor(), env.token(), env.card() add documents that
+ * fromUuidSync and game.messages find.
  */
 export function setup({ settings = {} } = {}) {
-  resetGMRequests();
-  const env = installFoundry({
+  const env = installWorld({
     users: [{ id: "gm", name: "GM", isGM: true }, { id: "p1", name: "Player 1" }, { id: "p2", name: "Player 2" }]
   });
-  const docs = new Map();
-  const messages = new Map();
-  env.docs = docs;
-  env.messages = messages;
-  env.createdEffects = [];
-
   for (const u of game.users.contents) u.targets = new Set();
+  globalThis.document = fakeDocument();
   registerSettings();
   for (const [k, v] of Object.entries(settings)) env.store.set(`table-check.${k}`, v);
 
-  const logger = game.modules.get("usedtp-logger").api;
-  logger.register = id => logger.get(id);
-  globalThis.UsedtpLogger = { forModule: id => logger.get(id), gm: { register: registerGMRequest, request: requestGM } };
+  // KIT-GAP: no DialogV2. Each wait() takes the next queued answer (a value, or a function of the dialog's options).
+  env.dialogs = [];
+  env.dialogAnswers = [];
+  foundry.applications.api = { DialogV2: { wait: async opts => {
+    env.dialogs.push(opts);
+    const a = env.dialogAnswers.shift();
+    return typeof a === "function" ? a(opts) : a ?? null;
+  } } };
 
-  globalThis.fromUuidSync = uuid => docs.get(uuid) ?? null;
-  globalThis.fromUuid = async uuid => docs.get(uuid) ?? null;
-  game.messages = {
-    get: id => messages.get(id) ?? null,
-    get contents() { return [...messages.values()]; }
-  };
-  game.actors = { get: id => [...docs.values()].find(d => d.documentName === "Actor" && d.id === id) ?? null };
-  game.scenes = { get: () => null, viewed: null };
-  globalThis.canvas = { tokens: { controlled: [] }, scene: null };
-  globalThis.ActiveEffect = { implementation: {
-    create: async (data, { parent }) => {
-      const e = effect(env, data, parent);
-      parent.effects.push(e);
-      env.createdEffects.push({ actor: parent.uuid, name: data.name, by: game.user.id });
-      return e;
-    }
-  } };
-  foundry.utils.mergeObject = (a, b) => deepMerge(a, b);
+  // Which user created each effect: the GM request path must apply in the GM's browser.
+  env.createdEffects = [];
+  Hooks.on("createActiveEffect", (e, _options, userId) => env.createdEffects.push({ actor: e.parent?.uuid, name: e.name, by: userId }));
 
-  /** An actor whose owners are the given user ids. hp: { value, max, temp, tempmax }. */
+  const kit = { actor: env.actor, token: env.token, message: env.message };
+  const scene = env.scene({ name: "Table", view: false });
+
+  /** A dnd5e actor whose owners are the given user ids. hp: { value, max, temp, tempmax }. */
   env.actor = ({ name, owners = [], hp = { value: 10, max: 10 }, type = "character", statuses = [] } = {}) => {
-    const ownership = { default: 0, ...Object.fromEntries(owners.map(u => [u, 3])) };
-    const a = env.doc({ name, type, system: { attributes: { hp: { temp: 0, tempmax: 0, ...hp } }, _source: { attributes: { hp: { tempmax: hp.tempmax ?? 0 } } } } }, { ownership });
-    a.documentName = "Actor";
-    a.uuid = `Actor.${a.id}`;
+    const a = kit.actor({
+      name, type, owners,
+      system: { attributes: { hp: { temp: 0, tempmax: 0, ...hp } }, _source: { attributes: { hp: { tempmax: hp.tempmax ?? 0 } } } }
+    });
+    // KIT-GAP: Foundry derives statuses from effects and hasPlayerOwner from ownership; the kit has neither,
+    // and its game.users has no some().
     a.statuses = new Set(statuses);
-    a.effects = effectList();
-    a.hasPlayerOwner = owners.length > 0;
-    a.deleteEmbeddedDocuments = async (kind, ids) => { for (const id of ids) a.effects.get(id)?.delete(); };
-    docs.set(a.uuid, a);
+    Object.defineProperty(a, "hasPlayerOwner", { get: () => game.users.contents.some(u => !u.isGM && a.testUserPermission(u, "OWNER")) });
     return a;
   };
-  /** A token on no scene for an actor; disposition 1 friendly, 0 neutral, -1 hostile, -2 secret. */
-  env.token = (actor, { disposition = 1, name = actor.name } = {}) => {
-    const t = env.doc({ name, disposition });
-    t.documentName = "Token";
-    t.uuid = `Scene.s1.Token.${t.id}`;
-    t.actor = actor;
-    docs.set(t.uuid, t);
-    return t;
-  };
+  /** A token for an actor on the test scene; disposition 1 friendly, 0 neutral, -1 hostile, -2 secret. */
+  env.token = (actor, { disposition = 1, name = actor.name } = {}) => kit.token(scene, actor, { disposition, name });
   /**
    * A dnd5e chat card. author: user id. activity: plain object (type, effects: [{ effect }], target, range).
-   * targets: tokens. whisper: user ids. Visible to the GM, the author and the whisper list.
+   * targets: tokens. whisper: user ids. blind: only the GM and the author's own rules see it.
    */
   env.card = ({ type = "usage", author = "p1", activity = null, targets = [], whisper = [], blind = false, timestamp = Date.now(), caster = null } = {}) => {
-    const m = env.doc({ type, timestamp, whisper, blind, speaker: { alias: caster?.name ?? "" }, system: { targets: targets.map(t => ({ token: t.uuid, actor: t.actor?.uuid, name: t.name })) } }, { author: game.users.get(author) });
-    m.documentName = "ChatMessage";
-    m.uuid = `ChatMessage.${m.id}`;
+    const m = kit.message({
+      type, author, timestamp, whisper, blind, speaker: { alias: caster?.name ?? "" },
+      system: { targets: targets.map(t => ({ token: t.uuid, actor: t.actor?.uuid, name: t.name })) }
+    });
     if (activity) activity.actor ??= caster;
+    // KIT-GAP (dnd5e): chat cards know their activity, actor and item.
     m.getAssociatedActivity = () => activity;
     m.getAssociatedActor = () => caster;
     m.getAssociatedItem = () => activity?.item ?? null;
-    m.isAuthor = false;
-    Object.defineProperty(m, "isAuthor", { get() { return m.author?.id === game.user.id; } });
-    Object.defineProperty(m, "visible", { get() { return canSee(m, game.user); } });
-    m.canUserSee = user => canSee(m, user);
-    docs.set(m.uuid, m);
-    messages.set(m.id, m);
     return m;
   };
   /** An effect template on a card's activity. changes: [{ key, value, mode }]. */
-  env.template = (name, changes = [{ key: "system.attributes.ac.bonus", value: "1", mode: 2 }]) => {
-    const t = { name, changes, uuid: `Item.i1.ActiveEffect.${name}`, id: name, duration: {}, toObject: () => ({ name, changes: structuredClone(changes) }), constructor: {} };
-    return t;
-  };
+  env.template = (name, changes = [{ key: "system.attributes.ac.bonus", value: "1", mode: 2 }]) => ({
+    name, changes, uuid: `Item.i1.ActiveEffect.${name}`, id: name, duration: {},
+    toObject: () => ({ name, changes: structuredClone(changes) }), constructor: {}
+  });
   return env;
 }
 
-function canSee(m, user) {
-  if (!user) return false;
-  if (user.isGM || m.author?.id === user.id) return true;
-  if (m.blind) return false;
-  return !m.whisper?.length || m.whisper.includes(user.id);
-}
-
-function effectList() {
-  const list = [];
-  list.get = id => list.find(e => e.id === id && !e.deleted);
-  return list;
-}
-
-let effectId = 0;
-function effect(env, data, parent) {
-  const e = { id: `fx${effectId++}`, ...structuredClone(data), parent, deleted: false };
-  e.update = async changes => Object.assign(e, changes);
-  e.delete = async () => {
-    e.deleted = true;
-    const i = parent.effects.indexOf(e);
-    if (i >= 0) parent.effects.splice(i, 1);
-    return e;
-  };
-  return e;
-}
-
-function deepMerge(a, b) {
-  for (const [k, v] of Object.entries(b ?? {})) {
-    if (v && typeof v === "object" && !Array.isArray(v) && a[k] && typeof a[k] === "object") deepMerge(a[k], v);
-    else a[k] = v;
-  }
-  return a;
+/**
+ * KIT-GAP: the kit has no DOM. A bare document for code that draws the to-do bar or refreshes chat boxes:
+ * the chat log is empty, and created elements only keep their children.
+ */
+export function fakeDocument() {
+  const el = () => ({ children: [], dataset: {}, append(...c) { this.children.push(...c); }, replaceChildren() { this.children = []; }, addEventListener() {}, remove() {}, replaceWith() {} });
+  return { getElementById: () => null, createElement: el, body: el(), querySelector: () => null, querySelectorAll: () => [] };
 }
