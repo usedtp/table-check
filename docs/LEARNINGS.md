@@ -15,3 +15,7 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - Inferred, not checked live: the GM's copy of another user's `User#targets` follows that player's targeting (Foundry broadcasts target changes for the target pips). The no-targets Apply relies on it; confirm in a live world. (2026-12-11)
 - Card warnings: every GM recomputes them with `cardFlags` in createChatMessage; the active GM writes them when they differ (warnings [] and confirmed false when none, not a `-=` delete). (2026-12-11, tests/check.test.mjs)
 - `ci/check-module.mjs` matches `.gm.register(`; code that calls `gm.register(` on a local variable is not caught, so set the logger minimum by hand. (2026-12-11)
+
+## Target list (0.7.1)
+- Players' Fix targets list goes through `listable` and `shownDisposition` in picker.mjs: Secret shows as Hostile, and a player lists only tokens with `object.isVisible === true` (a token on an unviewed scene has no object). `side()` in rules.mjs already counts Secret as hostile, so warnings and sorting need no change. (2026-12-11, tests/picker.test.mjs)
+- table-check shows no AC or DC to players itself; the AC in target descriptors is dnd5e's own shape and dnd5e decides what its card shows. (2026-12-11, grep)

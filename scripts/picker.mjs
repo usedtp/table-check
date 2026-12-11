@@ -57,6 +57,24 @@ export function hoverToken(doc, on) {
   else o._onHoverOut?.(new Event("pointerout"));
 }
 
+/*
+ * Players see Secret as Hostile, so the list never tells them a creature's side is hidden (TC-16).
+ * Pure, tested in Node.
+ */
+export const shownDisposition = (disposition, isGM) => (!isGM && disposition === -2 ? -1 : disposition ?? 0);
+
+/**
+ * Tokens a user may see in the list: creatures only (no HP = map pins, props). Ticked tokens always. Otherwise
+ * the GM sees every token; a player only tokens that are not hidden and that their vision shows on the map now
+ * (a token on a scene they are not viewing has no object and is left out). Pure, tested in Node.
+ */
+export function listable(t, ticked, isGM) {
+  if (!t.actor || t.actor.system?.attributes?.hp === undefined) return false;
+  if (ticked.has(t.uuid)) return true;
+  if (t.hidden) return false;
+  return isGM || t.object?.isVisible === true;
+}
+
 /** GM only: change a token's side right in the list. */
 const dispSelect = t => `<select class="tchk-disp-pick" data-token="${t.id}" title="${esc(L("pick.dispHint"))}">${[1, 0, -1, -2].map(v => `<option value="${v}"${v === t.disposition ? " selected" : ""}>${esc(L(`disp.${v}`))}</option>`).join("")}</select>`;
 
@@ -66,11 +84,10 @@ const dispSelect = t => `<select class="tchk-disp-pick" data-token="${t.id}" tit
  */
 export async function pickTokens({ scene = canvas?.scene, ticked = new Set(), prefer = null, sourceSide = null, limit = null, title, intro, okLabel, currentLabel = null, relevant = null, distanceOf = null, live = false } = {}) {
   if (!scene) return null;
-  // Creatures only (no HP = map pins, props). Hidden tokens only if already targeted.
-  const creature = t => t.actor && t.actor.system?.attributes?.hp !== undefined;
-  const allowed = t => creature(t) && (ticked.has(t.uuid) || (!t.hidden && (game.user.isGM || t.object?.isVisible !== false)));
+  const isGM = !!game.user.isGM;
+  const allowed = t => listable(t, ticked, isGM);
   const sorted = scene.tokens.filter(allowed)
-    .map(t => ({ t, r: rank(side(t.disposition ?? 0), sourceSide, prefer) }))
+    .map(t => ({ t, r: rank(side(shownDisposition(t.disposition, isGM)), sourceSide, prefer) }))
     .sort((a, b) => a.r - b.r || a.t.name.localeCompare(b.t.name))
     .map(x => x.t);
   // Steady numbering: scene order, not the sorted list order.
@@ -80,7 +97,7 @@ export async function pickTokens({ scene = canvas?.scene, ticked = new Set(), pr
   const others = sorted.filter(t => !isMain(t));
   if (!tokens.length && !others.length) return null;
   const row = t => `<label class="tchk-pick" data-token="${t.id}"><input type="checkbox" name="${t.id}"${ticked.has(t.uuid) ? " checked" : ""}>
-      <img src="${esc(t.texture?.src ?? "")}" alt=""> ${esc(labels.get(t.id) ?? t.name)} <span class="tchk-dim">${game.user.isGM ? dispSelect(t) : esc(L(`disp.${t.disposition}`))}${currentLabel && ticked.has(t.uuid) ? `, ${esc(currentLabel)}` : ""}</span></label>`;
+      <img src="${esc(t.texture?.src ?? "")}" alt=""> ${esc(labels.get(t.id) ?? t.name)} <span class="tchk-dim">${isGM ? dispSelect(t) : esc(L(`disp.${shownDisposition(t.disposition, false)}`))}${currentLabel && ticked.has(t.uuid) ? `, ${esc(currentLabel)}` : ""}</span></label>`;
   const rows = tokens.map(row).join("") || `<p class="tchk-dim">${esc(L("pick.none"))}</p>`;
   const more = others.length ? `<details class="tchk-pick-more"><summary>${esc(L("pick.others", { count: others.length }))}</summary>${others.map(row).join("")}</details>` : "";
   const limitLine = limit ? `<p class="tchk-dim">${esc(L("pick.limit", { count: limit }))}</p>` : "";
