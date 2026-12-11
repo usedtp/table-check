@@ -174,14 +174,32 @@ export function registerChecks() {
 
   Hooks.on("createChatMessage", message => {
     try {
-      if (!game.user.isGM || message.author?.isGM) return;
-      const warnings = message.getFlag(MODULE_ID, "warnings") ?? [];
-      if (!warnings.length || !warnGM()) return;
+      if (!game.user.isGM || message.author?.isGM || !CARD_TYPES.has(message.type) || !warnGM()) return;
+      const warnings = gmWarnings(message);
+      if (!warnings.length) return;
       ui.notifications.warn(`${L("title")}: ${warnings.map(warningText).join(" ")}`);
     } catch (err) {
       log().error("GM notice failed", err);
     }
   });
+}
+
+/*
+ * A player's browser stores the card's warnings, so its code could leave them out. Every GM works them out again
+ * from the card's targets; the active GM writes them to the card when they differ. Only the player's
+ * "confirmed" (they saw the prompt and chose Continue) is kept from the player's browser.
+ */
+function gmWarnings(message) {
+  const flags = cardFlags(message);
+  const warnings = flags?.warnings ?? [];
+  const stored = message.getFlag(MODULE_ID, "warnings") ?? [];
+  if (game.users?.activeGM?.id === game.user.id && JSON.stringify(stored) !== JSON.stringify(warnings)) {
+    const confirmed = warnings.length > 0 && !!message.getFlag(MODULE_ID, "confirmed");
+    const update = { [`flags.${MODULE_ID}.warnings`]: warnings, [`flags.${MODULE_ID}.confirmed`]: confirmed };
+    log().info("card warnings corrected on the GM", { messageId: message.id, stored: stored.map(w => w.code), now: warnings.map(w => w.code) });
+    message.update(update).catch(err => log().error("card warnings write failed", err, { messageId: message.id }));
+  }
+  return warnings;
 }
 
 /** Warnings for a dnd5e card, from the targets stored on it. */

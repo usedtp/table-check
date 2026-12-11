@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+- Security: when a player clicks Apply on a spell or feature card for a creature they don't own, the GM's browser now checks who asked. It applies the effect only if that player made the card and can see it, the card is still within its check time, and each creature is one the card is for (its targets, the caster for Apply to caster, or the player's own targets on a card with no targets). Before, any player could make the GM's browser apply any card's effect to any creature. The request goes through usedtp Logger's GM helper, which knows the real sender.
+- Security: the GM's browser works out the warnings on a player's card again from the card's targets and corrects them if the player's browser left any out. Only the player's "confirmed" (they chose Continue) is kept.
+- If the GM's browser refuses an Apply, the player sees why.
+- Needs usedtp Logger 1.8.0 or later.
+
 ## 0.6.3
 - The Fix targets list (shown when you attack or cast with the wrong or no target) now tells creatures with the same name apart: "Skeleton 1", "Skeleton 2", and so on, each with its distance in feet. Ticking a box puts the target icon on that creature on the map at once, and moving the pointer over a row highlights it. Cancel puts your original targets back.
 

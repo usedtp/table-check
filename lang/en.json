@@ -186,7 +186,8 @@
       "done": "Table Check: {count} effect(s) applied.",
       "failed": "Table Check: the effect could not be applied. See the console (F12).",
       "todoMissing": "{effect} from {who}'s {item} is not on {names}.",
-      "todoNoTargets": "{who} used {item} with no target selected, so its effect reached no one."
+      "todoNoTargets": "{who} used {item} with no target selected, so its effect reached no one.",
+      "refused": "Table Check: the GM's browser did not apply the effect ({reason})."
     },
     "todo": {
       "head": "Table Check: {count} to apply (click to open)",
