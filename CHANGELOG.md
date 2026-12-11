@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.1
+- Fix targets list, for players: a token whose side is Secret now shows as Hostile, so the list no longer tells players its side is hidden. Only creatures the player can see on the map right now are listed. Before, every creature on a scene the player was not viewing was listed. The GM's list is unchanged.
+
 ## 0.7.0
 - Security: when a player clicks Apply on a spell or feature card for a creature they don't own, the GM's browser now checks who asked. It applies the effect only if that player made the card and can see it, the card is still within its check time, and each creature is one the card is for (its targets, the caster for Apply to caster, or the player's own targets on a card with no targets). Before, any player could make the GM's browser apply any card's effect to any creature. The request goes through usedtp Logger's GM helper, which knows the real sender.
 - Security: the GM's browser works out the warnings on a player's card again from the card's targets and corrects them if the player's browser left any out. Only the player's "confirmed" (they chose Continue) is kept.
