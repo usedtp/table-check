@@ -96,6 +96,38 @@ export function setup({ settings = {} } = {}) {
       };
     }
   };
+  /**
+   * KIT-GAP: kit grids have no hex spaces. A row-oriented hex grid of the scene's size: each token stands on one hex,
+   * the one whose middle is nearest the middle of its box; getVertices gives that hex's six corners.
+   */
+  env.hexSpaces = onScene => {
+    const g = onScene.grid;
+    const r = g.size / Math.sqrt(3);
+    const middle = ({ i, j }) => ({ x: j * g.size + (i % 2 ? g.size : g.size / 2), y: i * 1.5 * r + r });
+    g.getVertices = o => {
+      const c = middle(o);
+      return [-90, -30, 30, 90, 150, 210].map(d => ({ x: c.x + r * Math.cos(d * Math.PI / 180), y: c.y + r * Math.sin(d * Math.PI / 180) }));
+    };
+    for (const tk of onScene.tokens) {
+      tk.getOccupiedGridSpaceOffsets = (src = tk) => {
+        const i = Math.round((src.y + g.size / 2 - r) / (1.5 * r));
+        return [{ i, j: Math.round((src.x - (i % 2 ? g.size / 2 : 0)) / g.size) }];
+      };
+    }
+  };
+  /** KIT-GAP: no foundry.grid.HexagonalGrid. Row-oriented hexes of the given size, as env.hexSpaces draws them. */
+  env.HexGrid = class {
+    constructor({ size }) { this.size = size; this.r = size / Math.sqrt(3); }
+    getVertices({ i, j }) {
+      const cx = j * this.size + (i % 2 ? this.size : this.size / 2), cy = i * 1.5 * this.r + this.r;
+      return [-90, -30, 30, 90, 150, 210].map(d => ({ x: cx + this.r * Math.cos(d * Math.PI / 180), y: cy + this.r * Math.sin(d * Math.PI / 180) }));
+    }
+  };
+  /** KIT-GAP: kit scenes have no levels (Foundry v14 scene levels, each with an elevation range). */
+  env.level = (onScene, id, bottom, top) => {
+    onScene.levels ??= new Map();
+    onScene.levels.set(id, { id, elevation: { bottom, top } });
+  };
   /** KIT-GAP: no compendium packs in the kit. Packs with these ids exist (empty). */
   env.packs = (ids = []) => { game.packs = { get: id => (ids.includes(id) ? { id } : undefined) }; };
   env.dnd5eRollFields = () => {

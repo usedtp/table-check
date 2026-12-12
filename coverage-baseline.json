@@ -11,10 +11,10 @@
   "scripts/picker.mjs": 81,
   "scripts/reactions.mjs": 98,
   "scripts/retarget.mjs": 71,
-  "scripts/rules.mjs": 98,
+  "scripts/rules.mjs": 99,
   "scripts/scenarios.mjs": 68,
   "scripts/selftest.mjs": 29,
   "scripts/settings.mjs": 100,
   "scripts/todo.mjs": 60,
-  "scripts/world.mjs": 92
+  "scripts/world.mjs": 93
 }

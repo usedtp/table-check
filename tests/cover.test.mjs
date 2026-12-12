@@ -81,7 +81,61 @@ test("coverFor reads the scene's walls and other tokens; hidden tokens and open 
   assert.equal(coverFor(a, t), "total");
 });
 
-test("coverFor: no answer on a hex grid, across scenes, or when the GM set a cover status", () => {
+const hexAt = (cx, cy = 57.735, r = 57.735) => ({ corners: [-90, -30, 30, 90, 150, 210].map(d => [cx + r * Math.cos(d * Math.PI / 180), cy + r * Math.sin(d * Math.PI / 180)]) });
+
+test("hex spaces: six corners; all blocked is Total, five Three-Quarters, fewer Half; a creature Half", () => {
+  const A = [hexAt(50)], T = [hexAt(350)];
+  assert.equal(coverLevel(A, T), "none");
+  assert.equal(coverLevel(A, T, [[200, -100, 200, 300]]), "total");
+  assert.equal(coverLevel(A, T, [[300, -100, 300, 40]]), "half");
+  assert.equal(coverLevel(A, T, [[300, -100, 300, 100]]), "threeQuarters");
+  assert.equal(coverLevel(A, T, [], [hexAt(200)]), "half");
+});
+
+test("coverFor on a hex scene reads the hexes the tokens stand on", () => {
+  const { env, scene, a, t } = arena({ type: 2 });
+  env.hexSpaces(scene);
+  assert.equal(coverFor(a, t), "none");
+  env.placeable(scene, "Wall", { c: [200, -100, 200, 300], move: 20, sight: 20, door: 0 });
+  assert.equal(coverFor(a, t), "total");
+});
+
+test("coverFor on a gridless scene uses the token boxes", () => {
+  const { env, scene, a, t } = arena({ type: 0 });
+  assert.equal(coverFor(a, t), "none");
+  env.tokenOn(scene, env.actor({ name: "Pal", type: "npc" }), { x: 150, y: 0 });
+  assert.equal(coverFor(a, t), "half");
+  env.placeable(scene, "Wall", { c: [250, -100, 250, 200], move: 20, sight: 20, door: 0 });
+  assert.equal(coverFor(a, t), "total");
+});
+
+test("height: a creature below the line gives no cover; one at the line's height does", () => {
+  const { env, scene, a, t } = arena();
+  const pal = env.tokenOn(scene, env.actor({ name: "Pal", type: "npc" }), { x: 150, y: 0 });
+  assert.equal(coverFor(a, t), "half", "all on the ground");
+  a.elevation = 30; t.elevation = 30;
+  assert.equal(coverFor(a, t), "none", "both flying 30 ft over it");
+  pal.elevation = 30;
+  assert.equal(coverFor(a, t), "half", "it flies at their height");
+  pal.elevation = 0; t.elevation = 0; a.elevation = 60;
+  assert.equal(coverFor(a, t), "none", "shooting down from 60 ft over a creature between them");
+});
+
+test("height: a wall on a scene level blocks only within the level's heights; a wall with no level always blocks", () => {
+  const { env, scene, a, t } = arena();
+  env.level(scene, "low", 0, 10);
+  env.level(scene, "all", null, null);
+  const wall = env.placeable(scene, "Wall", { c: [200, -100, 200, 200], move: 20, sight: 20, door: 0, levels: new Set(["low"]) });
+  assert.equal(coverFor(a, t), "total", "on the ground");
+  a.elevation = 30; t.elevation = 30;
+  assert.equal(coverFor(a, t), "none", "both flying over the low wall");
+  wall.levels = new Set(["all"]);
+  assert.equal(coverFor(a, t), "total", "a level with no limits");
+  wall.levels = new Set();
+  assert.equal(coverFor(a, t), "total", "no level");
+});
+
+test("coverFor: no answer on a hex grid it cannot read, across scenes, or when the GM set a cover status", () => {
   const hex = arena({ type: 2 });
   assert.equal(coverFor(hex.a, hex.t), null);
   const { env, a, t, orc } = arena();

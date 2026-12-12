@@ -9,6 +9,7 @@ import { pickTokens, roundFeet } from "./picker.mjs";
 import { timing, listItems } from "./todo.mjs";
 import { checkCard, apply as applyEffects } from "./effects.mjs";
 import { fixtureData, saveFixtures, FIXTURE_DIR } from "./fixtures.mjs";
+import { coverLevel } from "./rules.mjs";
 import { remindersFor } from "./reactions.mjs";
 
 /*
@@ -25,9 +26,18 @@ const PACK = "dnd5e.equipment24";
  * hidden goblins (a creature in the line gives Half Cover), and only the Test Goblin is next to the fighter (a
  * thrown weapon then has Disadvantage). tests/selftest-layout.test.mjs checks both.
  */
+/** Two hexes on a row of a real hex grid class, with and without a wall between them. */
+export function hexCover(Hex) {
+  if (!Hex) return { corners: 0, plain: "no hex grid class", walled: "no hex grid class", wallX: null };
+  const grid = new Hex({ size: 100, columns: false, even: false });
+  const a = { corners: grid.getVertices({ i: 0, j: 0 }) }, b = { corners: grid.getVertices({ i: 0, j: 3 }) };
+  const wallX = Math.round((Math.max(...a.corners.map(p => p.x)) + Math.min(...b.corners.map(p => p.x))) / 2);
+  return { corners: a.corners.length, plain: coverLevel([a], [b]), walled: coverLevel([a], [b], [[wallX, -1000, wallX, 1000]]), wallX };
+}
+
 export const LAYOUT = {
   fighter: { x: 200, y: 200 }, ally: { x: 200, y: 100 }, goblin: { x: 200, y: 300 }, hireling: { x: 900, y: 800 },
-  far: { x: 1000, y: 500 }, hidden: { x: 500, y: 200 }, goblin2: { x: 400, y: 300 }
+  far: { x: 1000, y: 500 }, hidden: { x: 500, y: 200 }, goblin2: { x: 400, y: 300 }, blocker: { x: 400, y: 200 }
 };
 
 export async function suite(t) {
@@ -153,6 +163,31 @@ async function run(t) {
       t.equal(String(coverFor(fighterTok, hidTok)), "half", "a wall in front of the top half");
       t.equal(coverWarnings(fighterTok, [hidTok]).map(w => w.code).join(","), "halfCover", "noted for the GM");
       await door.delete();
+    });
+
+    await t.step("cover counts heights, and reads hex spaces from Foundry's own grid", async () => {
+      const hidTok = scene.tokens.find(d => d.name === "Test Hidden Goblin");
+      const blocker = await t.actor({ name: "Test Blocker", type: "npc", prototypeToken: { ...proto, disposition: -1 } });
+      const blockTok = await t.token(blocker, LAYOUT.blocker);
+      try {
+        t.equal(String(coverFor(fighterTok, hidTok)), "half", "a creature between them on the ground");
+        await fighterTok.update({ elevation: 30 });
+        await hidTok.update({ elevation: 30 });
+        t.equal(String(coverFor(fighterTok, hidTok)), "none", `both 30 ft up, over it (elevations ${fighterTok._source.elevation}, ${hidTok._source.elevation}, depth ${blockTok._source.depth})`);
+        await blockTok.delete();
+        const [wall] = await scene.createEmbeddedDocuments("Wall", [{ c: [450, 100, 450, 400] }]);
+        const levels = [...(wall.levels ?? [])].map(id => JSON.stringify(scene.levels?.get(id)?.elevation ?? null)).join(";") || "none";
+        t.equal(String(coverFor(fighterTok, hidTok)), "total", `a wall on the scene's own level stands at every height (wall levels: ${levels})`);
+        await wall.delete();
+      } finally {
+        await fighterTok.update({ elevation: 0 });
+        await hidTok?.update({ elevation: 0 });
+      }
+      t.ok(typeof fighterTok.getOccupiedGridSpaceOffsets === "function", "tokens give their grid spaces");
+      const hex = hexCover(foundry.grid?.HexagonalGrid);
+      t.equal(hex.corners, 6, "a hex from Foundry's own grid has six corners");
+      t.equal(hex.plain, "none", "two hexes on a row see each other");
+      t.equal(hex.walled, "total", `a wall between them (x ${hex.wallX})`);
     });
   });
 

@@ -242,7 +242,7 @@ export function isSelfTest(message) {
   return isSelfTestActor(actor);
 }
 
-/* Cover (list item 19): square grids only, from the tokens' saved positions and the scene's walls. */
+/* Cover (list item 19): square, hex and gridless scenes, from the tokens' saved positions, heights and the scene's walls. */
 const COVER_STATUSES = ["coverHalf", "coverThreeQuarters", "coverTotal"];
 
 function squaresOf(doc, s) {
@@ -265,9 +265,46 @@ export function obstacle(wall) {
   return wall.move !== NONE || wall.sight !== SNONE;
 }
 
+/** The grid's kind: "square", "hex" or "gridless". */
+function gridKind(grid) {
+  const T = CONST?.GRID_TYPES ?? { GRIDLESS: 0, SQUARE: 1 };
+  if (grid.isGridless ?? grid.type === T.GRIDLESS) return "gridless";
+  if (grid.isHexagonal ?? (grid.type ?? T.SQUARE) > T.SQUARE) return "hex";
+  return "square";
+}
+
+/** A token's spaces for the cover lines, or null when the grid cannot say. */
+function spacesOf(doc, grid, kind) {
+  const src = doc._source ?? doc;
+  const s = grid.size;
+  if (kind === "square") return squaresOf(doc, s);
+  if (kind === "gridless") return [{ x: src.x, y: src.y, w: (src.width ?? 1) * s, h: (src.height ?? 1) * s }];
+  if (typeof doc.getOccupiedGridSpaceOffsets !== "function" || typeof grid.getVertices !== "function") return null;
+  const spaces = doc.getOccupiedGridSpaceOffsets(src).map(o => ({ corners: grid.getVertices({ i: o.i, j: o.j }) })).filter(sp => sp.corners?.length >= 3);
+  return spaces.length ? spaces : null;
+}
+
+/** A token's height range in the scene's units: from its elevation up by its depth (or width) in grid spaces. */
+function heightOf(doc, grid) {
+  const src = doc._source ?? doc;
+  const bottom = Number(src.elevation) || 0;
+  return [bottom, bottom + (src.depth ?? src.width ?? 1) * (grid.distance ?? 5)];
+}
+
+/** The heights a wall stands at, from the scene levels it is part of; null when it has no limit. */
+function wallSpans(wall, scene) {
+  const ids = [...(wall.levels ?? [])];
+  if (!ids.length) return null;
+  const spans = ids.map(id => scene.levels?.get?.(id)?.elevation).filter(Boolean)
+    .map(e => [Number.isFinite(e.bottom) ? e.bottom : -Infinity, Number.isFinite(e.top) ? e.top : Infinity]);
+  if (!spans.length || spans.some(([lo, hi]) => lo === -Infinity && hi === Infinity)) return null;
+  return spans;
+}
+
 /**
  * Cover the target has against the attacker: "none", "half", "threeQuarters" or "total". null when it cannot be
- * worked out (no grid or not a square grid, tokens on different scenes) or the GM set a cover status on the target.
+ * worked out (no grid, a hex grid whose spaces cannot be read, tokens on different scenes) or the GM set a cover
+ * status on the target. Square, hex and gridless scenes; elevations and wall heights (scene levels) count.
  */
 export function coverFor(attackerToken, targetToken) {
   const a = docOf(attackerToken);
@@ -275,12 +312,19 @@ export function coverFor(attackerToken, targetToken) {
   const scene = t?.parent;
   if (!a || !t || !scene || a.parent !== scene) return null;
   const grid = scene.grid;
-  const SQUARE = CONST?.GRID_TYPES?.SQUARE ?? 1;
-  if (!grid?.size || (grid.type ?? SQUARE) !== SQUARE) return null;
+  if (!grid?.size) return null;
   if (COVER_STATUSES.some(c => t.actor?.statuses?.has(c))) return null;
-  const s = grid.size;
-  const walls = [...(scene.walls ?? [])].filter(obstacle).map(w => w.c);
-  const creatures = [...(scene.tokens ?? [])].filter(o => o !== a && o !== t && o.id !== a.id && o.id !== t.id && !o.hidden)
-    .map(o => { const src = o._source ?? o; return { x: src.x, y: src.y, w: (src.width ?? 1) * s, h: (src.height ?? 1) * s }; });
-  return coverLevel(squaresOf(a, s), squaresOf(t, s), walls, creatures);
+  const kind = gridKind(grid);
+  const from = spacesOf(a, grid, kind);
+  const to = spacesOf(t, grid, kind);
+  if (!from || !to) return null;
+  const walls = [...(scene.walls ?? [])].filter(obstacle).map(w => ({ c: w.c, spans: wallSpans(w, scene) }));
+  const creatures = [];
+  for (const o of scene.tokens ?? []) {
+    if (o === a || o === t || o.id === a.id || o.id === t.id || o.hidden) continue;
+    const [bottom, top] = heightOf(o, grid);
+    for (const sp of spacesOf(o, grid, kind === "square" ? "gridless" : kind) ?? []) creatures.push({ ...sp, bottom, top });
+  }
+  const mid = d => { const [lo, hi] = heightOf(d, grid); return (lo + hi) / 2; };
+  return coverLevel(from, to, walls, creatures, { za: mid(a), zt: mid(t) });
 }
