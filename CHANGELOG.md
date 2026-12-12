@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.1
+- Live self-test only, no change in play. Three steps failed on 0.14.0 because of where the test tokens stood: the test ally was in the line to the far goblins, so they rightly had Half Cover, and the test goblin next to the fighter rightly gives a thrown Javelin Disadvantage. The ally now stands on the other side of the fighter, the far goblin is off that row, and the throw step expects the close-combat note.
+
 ## 0.14.0
 - New check: Cover. On attack cards the GM sees which targets have Half Cover (+2 AC), Three-Quarters Cover (+5 AC) or Total Cover, worked out from the scene's walls with lines from the attacker's best corner to the corners of the target's square. A visible creature in the way gives Half Cover. Open doors do not block. Square grids only. The player is not prompted and the card's Hit or Miss is not changed. New world setting "Check: Cover", on by default.
 

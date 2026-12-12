@@ -13,7 +13,7 @@
   "scripts/retarget.mjs": 71,
   "scripts/rules.mjs": 98,
   "scripts/scenarios.mjs": 68,
-  "scripts/selftest.mjs": 28,
+  "scripts/selftest.mjs": 29,
   "scripts/settings.mjs": 100,
   "scripts/todo.mjs": 60,
   "scripts/world.mjs": 92
