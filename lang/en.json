@@ -32,7 +32,7 @@
       },
       "cover": {
         "name": "Check: Cover",
-        "hint": "On attack cards, the GM sees when a target has Half, Three-Quarters or Total Cover from walls (open doors do not count) or Half Cover from another creature in the way. Square grids only. The roll and the card's Hit or Miss are not changed; the player is not prompted."
+        "hint": "On attack cards, the GM sees when a target has Half, Three-Quarters or Total Cover from walls (open doors do not count) or Half Cover from another creature in the way. Square, hex and gridless scenes; heights count. The roll and the card's Hit or Miss are not changed; the player is not prompted."
       },
       "outOfRange": {
         "name": "Check: Target out of range",

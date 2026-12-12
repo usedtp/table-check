@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+- Cover now works on hex and gridless scenes. On a hex grid the lines go to the six corners of the target's hex: all six blocked is Total, five Three-Quarters, one to four Half. On a gridless scene a creature's space is its token's box.
+- Cover now counts heights. Each line runs from the middle of the attacker's height to the middle of the target's. A creature in the way blocks only where the line passes within its height, so a creature flying over another is not covered by it. A wall on a Foundry scene level blocks only within that level's heights; a wall on no level stands at every height.
+
 ## 0.14.1
 - Live self-test only, no change in play. Three steps failed on 0.14.0 because of where the test tokens stood: the test ally was in the line to the far goblins, so they rightly had Half Cover, and the test goblin next to the fighter rightly gives a thrown Javelin Disadvantage. The ally now stands on the other side of the fighter, the far goblin is off that row, and the throw step expects the close-combat note.
 

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setup } from "./helpers/world.mjs";
 
-const { LAYOUT } = await import("../scripts/selftest.mjs");
+const { LAYOUT, hexCover } = await import("../scripts/selftest.mjs");
 const { coverFor, creaturesNear } = await import("../scripts/world.mjs");
 
 function layout() {
@@ -33,4 +33,10 @@ test("self-test layout: only the Test Goblin is next to the fighter", () => {
   assert.equal(creaturesNear(tk.fighter).find(c => c.name === "Test Far Goblin")?.feet, 40, "the far goblin is 40 ft away");
   const near = creaturesNear(tk.fighter).filter(c => c.feet <= 5 && c.side === "hostile").map(c => c.name);
   assert.deepEqual(near, ["Test Goblin"]);
+});
+
+test("the self-test's hex check: two hexes on a row see each other; a wall between them is Total Cover", () => {
+  const env = setup();
+  assert.deepEqual(hexCover(env.HexGrid), { corners: 6, plain: "none", walled: "total", wallX: 200 });
+  assert.equal(hexCover(undefined).corners, 0, "no hex grid class: the step fails with a reason");
 });

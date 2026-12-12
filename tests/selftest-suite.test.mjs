@@ -45,6 +45,7 @@ test("the self-test has its features in order, runs them on test settings, and p
   for (const f of seen.features) assert.ok(seen.steps[f].length > 0, `${f} has steps`);
   assert.ok(seen.steps.warnings.some(n => /chosen mode is checked/.test(n)), "thrown mode step");
   assert.ok(seen.steps.warnings.some(n => /Total Cover/.test(n)), "cover step");
+  assert.ok(seen.steps.warnings.some(n => /counts heights/.test(n)), "cover heights and hex step");
   assert.ok(seen.steps.advantage.some(n => /own Advantage/.test(n)), "attacker effect step");
 });
 

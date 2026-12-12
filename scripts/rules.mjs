@@ -333,18 +333,32 @@ export function saveMultiplier(onSave, outcome) {
 }
 
 /*
- * Cover on a square grid (list item 19). Degrees (SRD 5.2, Cover): Half +2 AC and Dexterity saves, Three-Quarters +5,
- * Total: can't be targeted directly; only the most protective degree counts. Grid reading, the DMG's corner method:
- * from the attacker corner that sees best, trace lines to the four corners of one target square; 1 or 2 blocked is
- * Half, 3 Three-Quarters, all 4 Total. A creature in the way gives Half at most. Corners are moved a little inside
- * their square so a line along a wall or grid line does not count as crossing it.
+ * Cover (list item 19). Degrees (SRD 5.2, Cover): Half +2 AC and Dexterity saves, Three-Quarters +5, Total: can't be
+ * targeted directly; only the most protective degree counts. Grid reading, the DMG's corner method: from the attacker
+ * corner that sees best, trace lines to the corners of one target space; 1 or 2 of 4 blocked is Half, 3 Three-Quarters,
+ * all Total. A hex space has 6 corners: all 6 is Total, 5 (three quarters or more) Three-Quarters, 1 to 4 Half. On a
+ * gridless scene a creature's space is its token's box. A creature in the way gives Half at most. Corners are moved a
+ * little inside their space so a line along a wall or grid line does not count as crossing it.
+ *
+ * Height: each line runs from the middle of the attacker's height to the middle of the target's. A creature blocks a
+ * line only where the line passes within its height; a wall with a height (its scene levels) the same.
  */
 const INSET = 0.02;
+const SHRINK = 0.2;
 
-/** Corners of a square { x, y, s }, moved inside it. */
-function corners({ x, y, s }) {
-  const e = s * INSET;
-  return [[x + e, y + e], [x + s - e, y + e], [x + e, y + s - e], [x + s - e, y + s - e]];
+/** A space's corners in order around it: { corners: [[x, y], ...] }, a square { x, y, s } or a box { x, y, w, h }. */
+function outline(space) {
+  if (space.corners) return space.corners.map(p => (Array.isArray(p) ? p : [p.x, p.y]));
+  const w = space.w ?? space.s, h = space.h ?? space.s;
+  const { x, y } = space;
+  return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+}
+
+/** The outline moved toward its middle by a share of its size. */
+function shrink(points, by) {
+  const cx = points.reduce((a, p) => a + p[0], 0) / points.length;
+  const cy = points.reduce((a, p) => a + p[1], 0) / points.length;
+  return points.map(([x, y]) => [x + (cx - x) * by, y + (cy - y) * by]);
 }
 
 const orient = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
@@ -354,22 +368,46 @@ export function crosses(p, q, a, b) {
   return orient(p, q, a) * orient(p, q, b) < 0 && orient(a, b, p) * orient(a, b, q) < 0;
 }
 
-/** The four sides of a box { x, y, w, h }, shrunk a little so a line along its edge does not count. */
-function sides({ x, y, w, h }) {
-  const e = Math.min(w, h) * 0.1;
-  const l = x + e, r = x + w - e, t = y + e, bt = y + h - e;
-  return [[l, t, r, t], [r, t, r, bt], [r, bt, l, bt], [l, bt, l, t]];
+/** How far along pq (0 to 1) it meets the line through ab. */
+function along(p, q, a, b) {
+  const rx = q[0] - p[0], ry = q[1] - p[1], sx = b[0] - a[0], sy = b[1] - a[1];
+  const d = rx * sy - ry * sx;
+  return d ? ((a[0] - p[0]) * sy - (a[1] - p[1]) * sx) / d : 0;
 }
 
-/** Fewest blocked lines from the best attacker corner to the best target square. */
-function fewestBlocked(attacker, target, segs) {
-  let best = 4;
-  for (const sq of attacker) {
-    for (const from of corners(sq)) {
-      for (const tsq of target) {
-        const n = corners(tsq).filter(to => segs.some(([x0, y0, x1, y1]) => crosses(from, to, [x0, y0], [x1, y1]))).length;
-        if (n < best) best = n;
-        if (!best) return 0;
+/** Obstacle edges: { a, b, bottom, top } with no height limit when bottom and top are missing. */
+function wallEdges(walls) {
+  return walls.map(w => {
+    const c = Array.isArray(w) ? w : w.c;
+    return { a: [c[0], c[1]], b: [c[2], c[3]], spans: Array.isArray(w) ? null : (w.spans ?? null) };
+  });
+}
+
+function creatureEdges(creatures) {
+  return creatures.flatMap(cr => {
+    const pts = shrink(outline(cr), SHRINK);
+    const spans = cr.bottom === undefined && cr.top === undefined ? null : [[cr.bottom ?? -Infinity, cr.top ?? Infinity]];
+    return pts.map((p, i) => ({ a: p, b: pts[(i + 1) % pts.length], spans }));
+  });
+}
+
+function blocks(from, to, edge, za, zt) {
+  if (!crosses(from, to, edge.a, edge.b)) return false;
+  if (!edge.spans) return true;
+  const z = za + (zt - za) * along(from, to, edge.a, edge.b);
+  return edge.spans.some(([lo, hi]) => z >= lo && z <= hi);
+}
+
+/** Fewest blocked lines from the best attacker corner to the best target space, as [blocked, corners]. */
+function fewestBlocked(attacker, target, edges, za, zt) {
+  let best = null;
+  for (const sp of attacker) {
+    for (const from of shrink(outline(sp), INSET * 2)) {
+      for (const tsp of target) {
+        const ends = shrink(outline(tsp), INSET * 2);
+        const n = ends.filter(to => edges.some(e => blocks(from, to, e, za, zt))).length;
+        if (!best || n / ends.length < best[0] / best[1]) best = [n, ends.length];
+        if (!n) return best;
       }
     }
   }
@@ -377,18 +415,20 @@ function fewestBlocked(attacker, target, segs) {
 }
 
 /**
- * @param {{x:number,y:number,s:number}[]} attacker  The attacker's squares, in pixels.
- * @param {{x:number,y:number,s:number}[]} target    The target's squares.
- * @param {number[][]} walls     Walls that block, as [x0, y0, x1, y1].
- * @param {{x:number,y:number,w:number,h:number}[]} creatures  Other creatures' boxes.
+ * @param {object[]} attacker  The attacker's spaces, in pixels: { corners }, a square { x, y, s } or a box { x, y, w, h }.
+ * @param {object[]} target    The target's spaces.
+ * @param {(number[]|{c:number[],spans?:number[][]})[]} walls  Walls that block, as [x0, y0, x1, y1] or with heights.
+ * @param {object[]} creatures  Other creatures' spaces or boxes, with bottom and top when heights are known.
+ * @param {{ za?: number, zt?: number }} heights  Height of the attacker's and the target's middle.
  * @returns {"none"|"half"|"threeQuarters"|"total"}
  */
-export function coverLevel(attacker, target, walls = [], creatures = []) {
+export function coverLevel(attacker, target, walls = [], creatures = [], { za = 0, zt = 0 } = {}) {
   if (!attacker?.length || !target?.length) return "none";
-  const n = fewestBlocked(attacker, target, walls);
-  if (n >= 4) return "total";
-  if (n === 3) return "threeQuarters";
+  const w = wallEdges(walls);
+  const [n, all] = fewestBlocked(attacker, target, w, za, zt);
+  if (n >= all) return "total";
+  if (n >= all * 0.75) return "threeQuarters";
   if (n > 0) return "half";
-  if (creatures.length && fewestBlocked(attacker, target, [...walls, ...creatures.flatMap(sides)]) > 0) return "half";
+  if (creatures.length && fewestBlocked(attacker, target, [...w, ...creatureEdges(creatures)], za, zt)[0] > 0) return "half";
   return "none";
 }
