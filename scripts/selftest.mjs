@@ -1,6 +1,6 @@
 import { MODULE_ID, TITLE, cfg, withTestSettings, registerSettings } from "./settings.mjs";
 import { api } from "./api.mjs";
-import { warningsFor } from "./check.mjs";
+import { warningsFor, modeWarnings } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
 import { entriesFor } from "./ledger.mjs";
 import { scan, apply } from "./disposition.mjs";
@@ -106,6 +106,26 @@ async function run(t) {
       const card = await attackOn(farTok, "attack card on the far goblin");
       t.equal((card.getFlag(MODULE_ID, "warnings") ?? []).map(w => w.code).join(","), "outOfRange", "warning stored on the card");
       await card.delete();
+    });
+
+    await t.step("after the attack dialog the chosen mode is checked: a Javelin swung at a goblin 40 ft away is out of reach", async () => {
+      const far = await t.actor({ name: "Test Far Goblin 2", type: "npc", prototypeToken: { ...proto, disposition: -1 },
+        system: { attributes: { hp: { value: 50, max: 50 } } } });
+      const farTok = await t.token(far, { x: 1000, y: 200 });
+      const [javelin] = await t.items(fighter, PACK, ["Javelin"]);
+      const throwing = javelin.system.activities.find(a => a.type === "attack");
+      t.ok(["oneHanded", "thrown"].every(m => javelin.system.attackModes.some(o => o.value === m)), `Javelin modes: ${javelin.system.attackModes.map(o => o.value).join(",")}`);
+      let seen = null;
+      const id = Hooks.on("dnd5e.postAttackRollConfiguration", rolls => { seen ??= rolls?.[0]?.options?.attackMode ?? "none"; });
+      try {
+        t.target(farTok);
+        await throwing.rollAttack({ attackMode: "oneHanded" }, { configure: false }, { create: false });
+      } finally {
+        Hooks.off("dnd5e.postAttackRollConfiguration", id);
+      }
+      t.equal(seen, "oneHanded", "dnd5e passes the chosen mode to the hook after the dialog");
+      t.equal(modeWarnings(throwing, fighter, [farTok], seen).map(w => w.code).join(","), "outOfRange", "the swing is flagged");
+      t.equal(modeWarnings(throwing, fighter, [farTok], "thrown").length, 0, "the throw adds nothing");
     });
   });
 

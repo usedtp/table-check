@@ -80,6 +80,8 @@ export function setup({ settings = {} } = {}) {
    * KIT-GAP (dnd5e): D20RollModificationField.combineFields, as dnd5e reads an attacker's attack roll modes. Here it
    * reads only `.mode` (1 or -1) at each key path of the actor's system data.
    */
+  /** KIT-GAP: no compendium packs in the kit. Packs with these ids exist (empty). */
+  env.packs = (ids = []) => { game.packs = { get: id => (ids.includes(id) ? { id } : undefined) }; };
   env.dnd5eRollFields = () => {
     const combineFields = (model, keys) => {
       const modes = keys.map(k => k.split(".").reduce((o, p) => o?.[p], model)?.mode ?? 0);
