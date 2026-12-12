@@ -5,6 +5,7 @@
   "scripts/diag.mjs": 100,
   "scripts/disposition.mjs": 99,
   "scripts/effects.mjs": 60,
+  "scripts/fixtures.mjs": 100,
   "scripts/ledger.mjs": 61,
   "scripts/main.mjs": 100,
   "scripts/picker.mjs": 81,

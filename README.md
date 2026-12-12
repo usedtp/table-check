@@ -54,7 +54,7 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 - usedtp Logger 1.9.0 or later.
 
 ## Errors and reports
-Errors go to usedtp Logger. Every Table Check strip on a card has Error and Unclear buttons. A live self-test runs once per version in the GM's browser.
+Errors go to usedtp Logger. Every Table Check strip on a card has Error and Unclear buttons. A live self-test runs once per version in the GM's browser. Its last part saves the test data it made to Data/usedtp-fixtures/table-check as JSON, for the Node tests.
 
 ## API
 `game.modules.get("table-check").api`: `retarget(message, { tokens, ask })`, `plan(message, tokens)`, `warnings(activity, tokens)`, `ledger(actor, messageIds)`, `dispositions(scene)`, `openDispositions(scene)`, `todo.add(item)`, `todo.remove(id)`, `todo.list()`, `report(category)`.
