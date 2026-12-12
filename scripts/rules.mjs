@@ -303,9 +303,10 @@ const PHYSICAL = ["bludgeoning", "piercing", "slashing"];
  *  shield            Shield spell: +5 AC, also against the triggering attack.
  *  defensive-duelist feat: holding a Finesse weapon, hit by a melee attack: + Proficiency Bonus to AC.
  *  uncanny-dodge     Rogue: halve the attack's damage (an attacker the creature can see; not checked).
- *  deflect-attacks   Monk: reduce the damage when it includes Bludgeoning, Piercing or Slashing.
+ *  deflect-attacks   Monk: reduce the damage when it includes Bludgeoning, Piercing or Slashing; any damage type
+ *                    with Deflect Energy (Monk 13), given as target.anyDamage.
  * An Incapacitated creature takes no Reactions.
- * @param {object} target  { statuses, ready: string[] (keys above whose item is ready), pb, finesse }
+ * @param {object} target  { statuses, ready: string[] (keys above whose item is ready), pb, finesse, anyDamage }
  * @param {object} attack  { total, critical, ac, melee, damageTypes: string[] (empty = unknown) }
  * @returns {{ key: string, ac?: number, miss?: boolean }[]}  miss: the AC bonus turns this hit into a miss.
  */
@@ -320,7 +321,7 @@ export function hitReactions(target, attack) {
   const pb = Number(target?.pb) || 0;
   if (ready.has("defensive-duelist") && attack?.melee && target?.finesse && pb > 0) out.push({ key: "defensive-duelist", ac: pb, miss: missWith(pb) });
   if (ready.has("uncanny-dodge")) out.push({ key: "uncanny-dodge" });
-  if (ready.has("deflect-attacks") && (!types.length || types.some(t => PHYSICAL.includes(t)))) out.push({ key: "deflect-attacks" });
+  if (ready.has("deflect-attacks") && (target?.anyDamage || !types.length || types.some(t => PHYSICAL.includes(t)))) out.push({ key: "deflect-attacks" });
   return out;
 }
 

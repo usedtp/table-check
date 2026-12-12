@@ -57,7 +57,10 @@ export function reactionInfo(actor) {
     if (ok) { ready.add(key); names[key] = item.name; }
   }
   const finesse = (actor?.items ?? []).some(i => i.type === "weapon" && i.system?.equipped && i.system?.properties?.has?.("fin"));
-  return { statuses: actor?.statuses ?? new Set(), ready: [...ready], names, pb: actor?.system?.attributes?.prof ?? 0, finesse };
+  // Deflect Energy (Monk 13): Deflect Attacks works against any damage type.
+  const anyDamage = (actor?.items ?? []).some(i => (i?.system?.identifier || slug(i?.name)) === "deflect-energy")
+    || (Number(actor?.classes?.monk?.system?.levels) || 0) >= 13;
+  return { statuses: actor?.statuses ?? new Set(), ready: [...ready], names, pb: actor?.system?.attributes?.prof ?? 0, finesse, anyDamage };
 }
 
 /** Damage types the attack's activity deals; empty when they cannot be read. */
