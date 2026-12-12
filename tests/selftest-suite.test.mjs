@@ -32,11 +32,11 @@ function runner() {
 
 test("the self-test has its features in order, runs them on test settings, and puts everything back", async () => {
   const env = setup();
-  env.packs(["dnd5e.equipment24"]);
+  env.packs(["dnd5e.equipment24", "dnd5e.classes24", "dnd5e.spells24"]);
   const before = { ...timing };
   const { t, seen } = runner();
   await suite(t);
-  assert.deepEqual(seen.features, ["warnings", "retarget", "advantage", "reactions", "dispositions", "todo", "effects", "picker", "fixtures"]);
+  assert.deepEqual(seen.features, ["warnings", "retarget", "advantage", "reactions", "levels", "dispositions", "todo", "effects", "picker", "fixtures"]);
   assert.deepEqual(seen.settings, { warnMode: "gm", advantageChange: "adjust", outOfRange: true });
   assert.equal(seen.ownTest, true, "its own cards count while it runs");
   assert.equal(ownTest.on, false);

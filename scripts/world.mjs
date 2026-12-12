@@ -41,13 +41,35 @@ export function tokenInfo(tokenDoc, actor = tokenDoc?.actor) {
 }
 
 /** Number of targets the activity allows, if it is a plain number or a formula that resolves. */
+/** dnd5e's Scaling in roll data: @scaling is the increase + 1, @scaling.increase the levels above base. */
+function scalingData(increase) {
+  const n = Math.max(0, Number(increase) || 0);
+  return { increase: n, value: n + 1, toString() { return String(n + 1); } };
+}
+
+/**
+ * Eldritch Blast makes one attack per beam, each at the same or another creature: 2 beams at level 5, 3 at 11, 4
+ * at 17 (2024 PHB, Cantrip Upgrade). dnd5e keeps the target count at 1 and works out the cantrip's tier from the
+ * caster's level as the item's scalingIncrease.
+ */
+function beams(activity) {
+  const item = activity?.item;
+  if (item?.type !== "spell" || Number(item.system?.level) !== 0) return 1;
+  const id = item.system?.identifier || String(item.name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  if (id !== "eldritch-blast") return 1;
+  return 1 + Math.max(0, Number(item.system?.scalingIncrease ?? item.scalingIncrease) || 0);
+}
+
 function affectCount(activity, scaling) {
   const raw = activity?.target?.affects?.count;
   if (raw === undefined || raw === null || raw === "") return null;
   const n = Number(raw);
-  if (Number.isFinite(n)) return n;
+  if (Number.isFinite(n)) return n * beams(activity);
   try {
-    const data = { ...(activity.getRollData?.() ?? {}), scaling: scaling ?? activity.item?.system?.level ?? 0 };
+    // dnd5e's roll data already carries the item's Scaling; a card's own scaling (levels above base) wins.
+    const data = { ...(activity.getRollData?.() ?? {}) };
+    if (scaling !== undefined && scaling !== null) data.scaling = scalingData(scaling);
+    else data.scaling ??= scalingData(0);
     const v = new Roll(String(raw), data).evaluateSync({ strict: false }).total;
     return Number.isFinite(v) ? v : null;
   } catch (err) {

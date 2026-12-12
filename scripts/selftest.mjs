@@ -4,13 +4,13 @@ import { warningsFor, modeWarnings, coverWarnings } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
 import { entriesFor } from "./ledger.mjs";
 import { scan, apply } from "./disposition.mjs";
-import { ownTest, rangeDistance, effectModes, ownModes, coverFor } from "./world.mjs";
+import { ownTest, rangeDistance, effectModes, ownModes, coverFor, activityKind } from "./world.mjs";
 import { pickTokens, roundFeet } from "./picker.mjs";
 import { timing, listItems } from "./todo.mjs";
 import { checkCard, apply as applyEffects } from "./effects.mjs";
 import { fixtureData, saveFixtures, FIXTURE_DIR } from "./fixtures.mjs";
 import { coverLevel } from "./rules.mjs";
-import { remindersFor } from "./reactions.mjs";
+import { remindersFor, reactionInfo } from "./reactions.mjs";
 
 /*
  * Live self-test, run by usedtp Logger in the GM's browser once per module version.
@@ -277,6 +277,10 @@ async function run(t) {
     });
   });
 
+  await t.feature("levels", async () => {
+    await t.step("level rules read dnd5e: Eldritch Blast has 2 beams at Warlock 5, Deflect Energy turns on at Monk 13", () => levelRules(t));
+  });
+
   await t.feature("dispositions", async () => {
     await t.step("disposition check finds a player-owned Hostile token and fixes it", async () => {
       const row = scan(hirelingTok.parent).find(r => r.token.id === hirelingTok.id);
@@ -383,4 +387,23 @@ export async function dryRunSetup() {
   const mod = game.modules.get(MODULE_ID);
   if (mod) mod.api = api;
   return { suite, title: TITLE };
+}
+
+/** The levels step: real 2024 class and spell items, levels set the way a player levels up. Exported for its Node test. */
+export async function levelRules(t) {
+  if (!game.packs.get("dnd5e.classes24") || !game.packs.get("dnd5e.spells24")) return t.skip("dnd5e 2024 class or spell compendium not found");
+  const warlock = await t.actor({ name: "Test Warlock", type: "character" });
+  const [cls] = await t.items(warlock, "dnd5e.classes24", ["Warlock"]);
+  await cls.update({ "system.levels": 5 });
+  const [blast] = await t.items(warlock, "dnd5e.spells24", ["Eldritch Blast"]);
+  const eb = warlock.items.get(blast.id);
+  const act = eb.system.activities.find(a => a.type === "attack");
+  t.equal(activityKind(act)?.count, 2, `two beams (character level ${warlock.system.details?.level}, dnd5e tier ${eb.system.scalingIncrease}, identifier ${eb.system.identifier}, count ${act?.target?.affects?.count})`);
+  const monk = await t.actor({ name: "Test Monk", type: "character" });
+  const [mcls] = await t.items(monk, "dnd5e.classes24", ["Monk"]);
+  await t.items(monk, "dnd5e.classes24", ["Deflect Attacks"]);
+  const atLevel = async n => { await mcls.update({ "system.levels": n }); return reactionInfo(monk); };
+  t.equal((await atLevel(12)).anyDamage, false, "Monk 12: Bludgeoning, Piercing or Slashing only");
+  t.equal((await atLevel(13)).anyDamage, true, `Monk 13: any damage type (class identifier ${mcls.system.identifier}, levels ${monk.classes?.monk?.system?.levels})`);
+  t.ok(reactionInfo(monk).ready.includes("deflect-attacks"), "Deflect Attacks found by its dnd5e identifier");
 }

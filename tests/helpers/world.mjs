@@ -47,6 +47,8 @@ export function setup({ settings = {} } = {}) {
     // and its game.users has no some().
     a.statuses = new Set(statuses);
     Object.defineProperty(a, "hasPlayerOwner", { get: () => game.users.contents.some(u => !u.isGM && a.testUserPermission(u, "OWNER")) });
+    // KIT-GAP (dnd5e): Actor5e#classes, the actor's class items keyed by identifier.
+    Object.defineProperty(a, "classes", { get: () => Object.fromEntries([...a.items].filter(i => i.type === "class").map(i => [i.system?.identifier, i])) });
     return a;
   };
   /** A token for an actor on the test scene; disposition 1 friendly, 0 neutral, -1 hostile, -2 secret. */
