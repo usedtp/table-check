@@ -59,3 +59,7 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - Kit: `update({ ownership: { default: 0 } })` merges deeply and keeps a player's OWNER; remove it with `"ownership.-=p1": null`. (2026-12-12, tests/reactions.test.mjs, failed until fixed)
 - module.json `download` still pointed at 0.8.1 although an earlier line said it was fixed; set to the release version with each bump. (2026-12-12)
 
+## Attacker modes (0.12.0)
+- dnd5e 6.1.2 works out an attack's Advantage in activity/attack.mjs: `D20RollModificationField.combineFields(actor.system, ["abilities.<abl>.attack.roll", "rolls.attack", "rolls.attack.<actionType>"], { rules: { category: "attack", actor, item, rollData } })`. Its source counts a stored `mode` of 1 or -1 too. world.mjs `effectModes` calls the same thing from `dnd5e.dataModels.shared`, so an attacker's effects (Reckless Attack) count for Retarget. (2026-12-12, read dnd5e source; live step "advantage" checks dnd5e and the module agree)
+- Only Poisoned is automated by dnd5e as attacker Disadvantage (`conditionEffects.attackDisadvantage`); the other 2024 attacker conditions are added by rules.mjs `attackerModes`. Faerie Fire and Guiding Bolt effects have no changes, so they stay unread. (2026-12-12, read dnd5e config.mjs and the spells24 pack)
+- Kit: no dnd5e global. tests/helpers/world.mjs `env.dnd5eRollFields()` stands in for combineFields, reading only `.mode`. (2026-12-12)

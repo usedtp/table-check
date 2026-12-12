@@ -1,4 +1,4 @@
-import { classify, side, targetModes, rangeSpec, toFeet } from "./rules.mjs";
+import { classify, side, targetModes, rangeSpec, toFeet, attackerModes } from "./rules.mjs";
 
 /* Reads Foundry and dnd5e data into the plain shapes rules.mjs works on. */
 
@@ -181,6 +181,31 @@ export function visibleTo(message, user) {
   if (message.blind) return false;
   const whisper = message.whisper ?? [];
   return !whisper.length || whisper.includes(user?.id);
+}
+
+/**
+ * dnd5e's own Advantage and Disadvantage for this attack from the attacker's effects (for example Reckless), worked
+ * out as dnd5e does when it builds the roll (activity/attack.mjs rollAttack). Both false when dnd5e cannot tell.
+ */
+export function effectModes(message) {
+  const field = globalThis.dnd5e?.dataModels?.shared?.D20RollModificationField;
+  const activity = message?.getAssociatedActivity?.();
+  const actor = activity?.actor ?? message?.getAssociatedActor?.();
+  if (!field?.combineFields || !actor?.system || typeof activity?.getActionType !== "function") return { adv: false, dis: false };
+  const ability = message.system?.ability ?? activity.ability;
+  const attackMode = message.system?.mode;
+  const rollData = activity.getRollData?.({ roll: { ability, attackMode } }) ?? {};
+  const r = field.combineFields(actor.system, [`abilities.${ability}.attack.roll`, "rolls.attack", `rolls.attack.${activity.getActionType(attackMode)}`],
+    { rules: { category: "attack", actor, item: activity.item, rollData } });
+  return { adv: !!r?.advantage, dis: !!r?.disadvantage };
+}
+
+/** What the attacker of an attack card brings to every target: its conditions and its own effects. */
+export function ownModes(message, attackerToken) {
+  const actor = attackerToken?.actor ?? message?.getAssociatedActor?.();
+  let effects = { adv: false, dis: false };
+  try { effects = effectModes(message); } catch (err) { effects = { adv: false, dis: false }; }
+  return attackerModes(actor?.statuses ?? new Set(), effects);
 }
 
 export const gmIds = () => game.users.filter(u => u.isGM).map(u => u.id);

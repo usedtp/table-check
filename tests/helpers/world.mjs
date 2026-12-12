@@ -76,6 +76,17 @@ export function setup({ settings = {} } = {}) {
     name, changes, uuid: `Item.i1.ActiveEffect.${name}`, id: name, duration: {},
     toObject: () => ({ name, changes: structuredClone(changes) }), constructor: {}
   });
+  /**
+   * KIT-GAP (dnd5e): D20RollModificationField.combineFields, as dnd5e reads an attacker's attack roll modes. Here it
+   * reads only `.mode` (1 or -1) at each key path of the actor's system data.
+   */
+  env.dnd5eRollFields = () => {
+    const combineFields = (model, keys) => {
+      const modes = keys.map(k => k.split(".").reduce((o, p) => o?.[p], model)?.mode ?? 0);
+      return { advantage: modes.includes(1), disadvantage: modes.includes(-1) };
+    };
+    globalThis.dnd5e = { ...(globalThis.dnd5e ?? {}), dataModels: { shared: { D20RollModificationField: { combineFields } } } };
+  };
   return env;
 }
 
