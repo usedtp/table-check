@@ -20,6 +20,16 @@ import { remindersFor } from "./reactions.mjs";
 
 const PACK = "dnd5e.equipment24";
 
+/*
+ * Where the run puts its tokens on a square grid of 100 px. Nothing stands between the fighter and the far or
+ * hidden goblins (a creature in the line gives Half Cover), and only the Test Goblin is next to the fighter (a
+ * thrown weapon then has Disadvantage). tests/selftest-layout.test.mjs checks both.
+ */
+export const LAYOUT = {
+  fighter: { x: 200, y: 200 }, ally: { x: 200, y: 100 }, goblin: { x: 200, y: 300 }, hireling: { x: 900, y: 800 },
+  far: { x: 1000, y: 500 }, hidden: { x: 500, y: 200 }, goblin2: { x: 400, y: 300 }
+};
+
 export async function suite(t) {
   if (!game.packs.get(PACK)) return t.skip(`${PACK} compendium not found`);
   // The player prompt would wait for a click; the GM card warning is what the run checks.
@@ -49,10 +59,10 @@ async function run(t) {
   const hireling = await t.actor({ name: "Test Hireling", type: "npc", ownership: { default: 3 }, prototypeToken: { ...proto, disposition: -1 } });
   const [mace] = await t.items(fighter, PACK, ["Mace"]);
   await mace.update({ "system.proficient": 1 });
-  const fighterTok = await t.token(fighter, { x: 200, y: 200 });
-  const allyTok = await t.token(ally, { x: 300, y: 200 });
-  const goblinTok = await t.token(goblin, { x: 200, y: 300 });
-  const hirelingTok = await t.token(hireling, { x: 900, y: 800 });
+  const fighterTok = await t.token(fighter, LAYOUT.fighter);
+  const allyTok = await t.token(ally, LAYOUT.ally);
+  const goblinTok = await t.token(goblin, LAYOUT.goblin);
+  const hirelingTok = await t.token(hireling, LAYOUT.hireling);
   t.fixDice(0.53);
   const activity = () => fighter.items.get(mace.id).system.activities.find(a => a.type === "attack");
   const latest = (type, after) => game.messages.contents.findLast(m => m.type === type && m.getAssociatedItem?.()?.id === mace.id && m.timestamp >= after);
@@ -93,8 +103,8 @@ async function run(t) {
     await t.step("a target out of range is flagged: Mace beyond reach, Javelin beyond normal range", async () => {
       const far = await t.actor({ name: "Test Far Goblin", type: "npc", prototypeToken: { ...proto, disposition: -1 },
         system: { attributes: { hp: { value: 50, max: 50 } } } });
-      // 8 squares to the right of the fighter: 40 ft.
-      const farTok = await t.token(far, { x: 1000, y: 200 });
+      // 8 squares right and 3 down from the fighter: 40 ft (45 ft if diagonals alternate 5 and 10).
+      const farTok = await t.token(far, LAYOUT.far);
       const codes = (act, token, opts) => warningsFor(act, fighter, [token], opts).map(w => w.code).join(",");
       t.equal(codes(activity(), goblinTok), "", "adjacent target is in reach");
       t.equal(codes(activity(), farTok), "outOfRange", "Mace at 40 ft");
@@ -111,7 +121,7 @@ async function run(t) {
     await t.step("after the attack dialog the chosen mode is checked: a Javelin swung at a goblin 40 ft away is out of reach", async () => {
       const far = await t.actor({ name: "Test Far Goblin 2", type: "npc", prototypeToken: { ...proto, disposition: -1 },
         system: { attributes: { hp: { value: 50, max: 50 } } } });
-      const farTok = await t.token(far, { x: 1000, y: 200 });
+      const farTok = await t.token(far, LAYOUT.far);
       const [javelin] = await t.items(fighter, PACK, ["Javelin"]);
       const throwing = javelin.system.activities.find(a => a.type === "attack");
       t.ok(["oneHanded", "thrown"].every(m => javelin.system.attackModes.some(o => o.value === m)), `Javelin modes: ${javelin.system.attackModes.map(o => o.value).join(",")}`);
@@ -125,13 +135,15 @@ async function run(t) {
       }
       t.equal(seen, "oneHanded", "dnd5e passes the chosen mode to the hook after the dialog");
       t.equal(modeWarnings(throwing, fighter, [farTok], seen).map(w => w.code).join(","), "outOfRange", "the swing is flagged");
-      t.equal(modeWarnings(throwing, fighter, [farTok], "thrown").length, 0, "the throw adds nothing");
+      // Thrown is a ranged attack, and the Test Goblin stands next to the fighter: Disadvantage, no range warning.
+      const thrown = modeWarnings(throwing, fighter, [farTok], "thrown");
+      t.equal(thrown.map(w => `${w.code}:${w.names.join("+")}`).join(","), "closeCombat:Test Goblin", "the throw adds only the goblin next to the fighter");
     });
 
     await t.step("a goblin behind a wall has Total Cover, behind half a wall Half Cover; an open door gives none", async () => {
       const hid = await t.actor({ name: "Test Hidden Goblin", type: "npc", prototypeToken: { ...proto, disposition: -1 } });
       // Three squares right of the fighter, on the same row.
-      const hidTok = await t.token(hid, { x: 500, y: 200 });
+      const hidTok = await t.token(hid, LAYOUT.hidden);
       t.equal(String(coverFor(fighterTok, hidTok)), "none", `in plain view (grid type ${scene.grid?.type}, size ${scene.grid?.size})`);
       const [door] = await scene.createEmbeddedDocuments("Wall", [{ c: [450, 100, 450, 400], door: 1, ds: 1 }]);
       t.equal(String(coverFor(fighterTok, hidTok)), "none", `open door (move ${door.move}, sight ${door.sight}, ds ${door.ds})`);
@@ -275,7 +287,7 @@ async function run(t) {
   await t.feature("picker", async () => {
     await t.step("Fix targets list: same names numbered with distance, tick shows the target icon, hover highlights, cancel restores", async () => {
       // asserts: scripts/picker.mjs:25 (labelTokens), :43 (setTargetIcon), :48 (restoreTargetIcons), :53 (hoverToken)
-      const goblin2Tok = await t.token(goblin, { x: 400, y: 300 });
+      const goblin2Tok = await t.token(goblin, LAYOUT.goblin2);
       for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
       t.target(allyTok);
       const startIds = [...game.user.targets].map(x => x.id).sort();

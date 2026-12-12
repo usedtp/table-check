@@ -80,6 +80,22 @@ export function setup({ settings = {} } = {}) {
    * KIT-GAP (dnd5e): D20RollModificationField.combineFields, as dnd5e reads an attacker's attack roll modes. Here it
    * reads only `.mode` (1 or -1) at each key path of the actor's system data.
    */
+  /**
+   * KIT-GAP: kit grids do not measure and kit tokens have no occupied grid spaces. On a square grid, give the scene's
+   * tokens their spaces from x, y and width, and the grid a measure of 5 ft per square, diagonals included (2024 PHB).
+   * Call after placing the tokens.
+   */
+  env.measureSquares = onScene => {
+    const g = onScene.grid;
+    g.measurePath = ([a, b]) => ({ distance: g.distance * Math.max(Math.abs(a.i - b.i), Math.abs(a.j - b.j)) });
+    for (const tk of onScene.tokens) {
+      tk.getOccupiedGridSpaceOffsets = (src = tk) => {
+        const out = [];
+        for (let i = 0; i < (src.height ?? 1); i++) for (let j = 0; j < (src.width ?? 1); j++) out.push({ i: src.y / g.size + i, j: src.x / g.size + j });
+        return out;
+      };
+    }
+  };
   /** KIT-GAP: no compendium packs in the kit. Packs with these ids exist (empty). */
   env.packs = (ids = []) => { game.packs = { get: id => (ids.includes(id) ? { id } : undefined) }; };
   env.dnd5eRollFields = () => {
