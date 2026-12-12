@@ -181,6 +181,31 @@ export function targetModes(statuses, distance) {
   return { adv, dis, autoCrit };
 }
 
+/*
+ * The attacker's own conditions (2024 PHB): Blinded, Frightened (source in line of sight: not checked), Poisoned,
+ * Prone and Restrained give Disadvantage on its attack rolls; Invisible gives Advantage.
+ */
+const ATTACKER_DIS = ["blinded", "frightened", "poisoned", "prone", "restrained"];
+
+/**
+ * Advantage and Disadvantage the attacker brings to every target: its conditions and, from dnd5e, its own effects.
+ * @param {Set<string>|string[]} statuses  Attacker status ids.
+ * @param {{ adv?: boolean, dis?: boolean }} effects  dnd5e's attack roll modes from the attacker's effects.
+ * @returns {{ adv: string[], dis: string[], autoCrit: string[] }}  Names are prefixed "attacker ".
+ */
+export function attackerModes(statuses, effects = {}) {
+  const s = new Set(statuses ?? []);
+  const adv = s.has("invisible") ? ["invisible"] : [];
+  const dis = ATTACKER_DIS.filter(x => s.has(x));
+  if (effects.adv) adv.push("effect");
+  if (effects.dis) dis.push("effect");
+  const tag = x => `attacker ${x}`;
+  return { adv: adv.map(tag), dis: dis.map(tag), autoCrit: [] };
+}
+
+/** One set of modes from the attacker's and the target's. */
+export const combineModes = (a, t) => ({ adv: [...(a?.adv ?? []), ...(t?.adv ?? [])], dis: [...(a?.dis ?? []), ...(t?.dis ?? [])], autoCrit: [...(t?.autoCrit ?? [])] });
+
 export const modeOf = ({ adv, dis }) => (adv && !dis ? ADV : dis && !adv ? DIS : NORMAL);
 const has = m => ({ adv: m.adv.length > 0, dis: m.dis.length > 0 });
 

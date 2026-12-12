@@ -15,7 +15,7 @@ Catches targeting mistakes in dnd5e and lets the GM fix them after the roll.
   - Hit/Miss is redone against the new AC. The d20 stays.
   - Damage is applied with the new target's resistances and immunities (dnd5e works these out when Apply is clicked).
   - Saving throws: old targets' save cards are deleted; the card says which new targets must roll.
-  - Advantage or Disadvantage from the target's conditions (Prone, Restrained, Invisible, Dodging and so on) is checked again. The first d20 stays; a second d20 is rolled if needed and the higher or lower is kept.
+  - Advantage or Disadvantage from the target's conditions (Prone, Restrained, Invisible, Dodging and so on) is checked again, together with what the attacker brings to every target: its own conditions (Blinded, Frightened, Poisoned, Prone, Restrained give Disadvantage; Invisible gives Advantage) and its own effects as dnd5e reads them (for example Reckless Attack). The first d20 stays; a second d20 is rolled if needed and the higher or lower is kept.
   - Damage, healing and effects already applied to the wrong creature are undone and applied to the new targets.
 - **Disposition fixer.** Friendly Fire depends on token disposition. The token controls button (people icon) lists tokens that look wrong (player-owned but not Friendly, Neutral in combat) and fixes them in one go. It also opens when combat starts if anything looks wrong.
 
@@ -48,7 +48,7 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 - Range is not checked for area uses (the range is to the point of origin) or Self.
 - A thrown weapon before the roll: the melee or thrown choice is not made yet, so only the throw range is checked. The attack card uses the chosen mode.
 - Features that extend range or remove long-range Disadvantage (for example Sharpshooter, Spell Sniper) are not read.
-- Advantage is checked only for conditions on the target. Other sources (spells, features) are left as rolled.
+- Advantage is read from the target's conditions, the attacker's conditions and the attacker's own effects. Spells and features that sit on the target without a condition (for example Faerie Fire, Guiding Bolt) carry no data dnd5e can read, so a roll with only those behind it is flagged, not changed. Frightened is counted without checking the source is in sight.
 - Too many targets is not checked before the roll for upcast spells; it is checked on the card.
 - Effects are reapplied through the card's effects tray; if the card is not in the chat log, the card says to apply them by hand.
 

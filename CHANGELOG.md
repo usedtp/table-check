@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.12.0
+- Retarget now counts what the attacker brings to every target: its own conditions (Blinded, Frightened, Poisoned, Prone and Restrained give Disadvantage, Invisible gives Advantage) and its own effects as dnd5e reads them, such as Reckless Attack. More retargeted attacks now keep or change Advantage and Disadvantage correctly on their own, where before they were only flagged for the GM.
+
 ## 0.11.0
 - New: Reaction reminder on a hit. When an attack hits a player's creature that has Shield, Defensive Duelist, Uncanny Dodge or Deflect Attacks ready, the player gets a whisper before damage, naming each Reaction and, for Shield and Defensive Duelist, whether the attack would then miss. If the player cannot see the attack card, the GM gets the whisper instead. New world setting "Reaction reminder on a hit", on by default.
 

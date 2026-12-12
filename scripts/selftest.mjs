@@ -4,7 +4,7 @@ import { warningsFor } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
 import { entriesFor } from "./ledger.mjs";
 import { scan, apply } from "./disposition.mjs";
-import { ownTest, rangeDistance } from "./world.mjs";
+import { ownTest, rangeDistance, effectModes, ownModes } from "./world.mjs";
 import { pickTokens, roundFeet } from "./picker.mjs";
 import { timing, listItems } from "./todo.mjs";
 import { checkCard, apply as applyEffects } from "./effects.mjs";
@@ -161,6 +161,19 @@ async function run(t) {
       t.equal(roll.d20.total, kept, "higher d20 counts");
       t.ok(Number.isFinite(roll.total) && roll.total >= kept, `total recomputed (${roll.total})`);
       await goblin.toggleStatusEffect("prone", { active: false });
+    });
+
+    await t.step("an attacker's own Advantage on Strength attacks is read as dnd5e rolled it", async () => {
+      await fighter.update({ "system.abilities.str.attack.roll.mode": 1 });
+      try {
+        const card = await attackOn(goblinTok, "attack card with the fighter's own Advantage");
+        t.equal(card.rolls[0].options.advantageMode, 1, "dnd5e rolled with Advantage");
+        t.equal(JSON.stringify(effectModes(card)), JSON.stringify({ adv: true, dis: false }), `effect read (ability ${card.system.ability}, mode ${card.system.mode})`);
+        t.ok(ownModes(card, fighterTok).adv.includes("attacker effect"), "counted for every target");
+        await card.delete();
+      } finally {
+        await fighter.update({ "system.abilities.str.attack.roll.mode": 0 });
+      }
     });
   });
 

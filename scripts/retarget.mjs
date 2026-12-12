@@ -1,7 +1,7 @@
 import { MODULE_ID, cfg } from "./settings.mjs";
 import { log } from "./diag.mjs";
-import { diffTargets, newMode, adjustD20, saveMultiplier, attackHits, ADV, DIS, NORMAL } from "./rules.mjs";
-import { L, esc, describe, resolveDescriptor, modesAgainst, sourceToken, docOf } from "./world.mjs";
+import { diffTargets, newMode, adjustD20, saveMultiplier, attackHits, combineModes, ADV, DIS, NORMAL } from "./rules.mjs";
+import { L, esc, describe, resolveDescriptor, modesAgainst, ownModes, sourceToken, docOf } from "./world.mjs";
 import { entriesFor, undoFor } from "./ledger.mjs";
 import { pickTokens } from "./picker.mjs";
 import { cardFlags } from "./check.mjs";
@@ -196,8 +196,11 @@ async function attackUpdate(message, p, notes) {
   const attacker = message.getAssociatedToken?.() ?? sourceToken(message.getAssociatedActor?.());
   const oldTokens = (message.system?.targets ?? []).map(d => resolveDescriptor(d).token).filter(Boolean);
   const none = { adv: [], dis: [], autoCrit: [] };
-  const oldM = oldTokens[0] ? modesAgainst(attacker, oldTokens[0]) : none;
-  const newMs = p.newTokens.map(t => ({ t, m: modesAgainst(attacker, docOf(t)) }));
+  // The attacker's own conditions and effects count for every target (list item 13), so the rolled mode is
+  // explained by more than the old target's conditions.
+  const own = ownModes(message, attacker);
+  const oldM = combineModes(own, oldTokens[0] ? modesAgainst(attacker, oldTokens[0]) : none);
+  const newMs = p.newTokens.map(t => ({ t, m: combineModes(own, modesAgainst(attacker, docOf(t))) }));
 
   for (const { t, m } of newMs) {
     if (m.autoCrit.length) notes.push(L("note.autoCrit", { name: t.name, conditions: m.autoCrit.join(", ") }));
@@ -207,7 +210,7 @@ async function attackUpdate(message, p, notes) {
     notes.push(L("note.modesDiffer"));
     return {};
   }
-  const newM = newMs[0]?.m ?? none;
+  const newM = newMs[0]?.m ?? combineModes(own, none);
   const rolled = roll.options?.advantageMode ?? NORMAL;
   const res = newMode(rolled, oldM, newM);
   const why = [...newM.adv, ...newM.dis].join(", ") || L("mode.noCondition");
