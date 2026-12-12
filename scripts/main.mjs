@@ -7,6 +7,7 @@ import { registerLedger } from "./ledger.mjs";
 import { registerDisposition } from "./disposition.mjs";
 import { registerApply, injectApplyCheck } from "./effects.mjs";
 import { registerTodo } from "./todo.mjs";
+import { registerReactions } from "./reactions.mjs";
 import { suite } from "./selftest.mjs";
 import { scenarios } from "./scenarios.mjs";
 
@@ -17,6 +18,7 @@ Hooks.once("init", () => {
   registerCards();
   registerLedger();
   registerDisposition();
+  registerReactions();
   // dnd5e's own render hook: fires after the card content is built, so the effect box stays.
   Hooks.on("dnd5e.renderChatMessage", (message, html) => injectApplyCheck(message, html));
 });

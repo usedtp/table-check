@@ -1,6 +1,6 @@
 import { MODULE_ID, cfg } from "./settings.mjs";
 import { log } from "./diag.mjs";
-import { diffTargets, newMode, adjustD20, saveMultiplier, ADV, DIS, NORMAL } from "./rules.mjs";
+import { diffTargets, newMode, adjustD20, saveMultiplier, attackHits, ADV, DIS, NORMAL } from "./rules.mjs";
 import { L, esc, describe, resolveDescriptor, modesAgainst, sourceToken, docOf } from "./world.mjs";
 import { entriesFor, undoFor } from "./ledger.mjs";
 import { pickTokens } from "./picker.mjs";
@@ -251,10 +251,7 @@ async function attackUpdate(message, p, notes) {
 function hits(attackMsg, descriptor) {
   const roll = attackMsg?.rolls?.[0];
   if (!roll) return true;
-  if (roll.isCritical) return true;
-  if (roll.isFumble) return false;
-  if (descriptor?.ac === null || descriptor?.ac === undefined) return true;
-  return roll.total >= descriptor.ac;
+  return attackHits({ total: roll.total, critical: roll.isCritical, fumble: roll.isFumble }, descriptor?.ac) ?? true;
 }
 
 async function reapplyDamage(p, undoneEntries, notes) {

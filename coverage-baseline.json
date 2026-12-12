@@ -9,11 +9,12 @@
   "scripts/ledger.mjs": 61,
   "scripts/main.mjs": 100,
   "scripts/picker.mjs": 81,
-  "scripts/retarget.mjs": 56,
+  "scripts/reactions.mjs": 98,
+  "scripts/retarget.mjs": 57,
   "scripts/rules.mjs": 98,
   "scripts/scenarios.mjs": 68,
   "scripts/selftest.mjs": 8,
   "scripts/settings.mjs": 100,
   "scripts/todo.mjs": 60,
-  "scripts/world.mjs": 89
+  "scripts/world.mjs": 90
 }

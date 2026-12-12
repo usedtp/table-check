@@ -174,6 +174,15 @@ export function modesAgainst(attackerToken, targetToken) {
   return targetModes(statuses, rangeDistance(attackerToken, targetToken) ?? Infinity);
 }
 
+/** Who can see the card, worked out for any user (message.visible answers for this browser's user only). */
+export function visibleTo(message, user) {
+  if (user?.isGM) return true;
+  if (message.author?.id === user?.id) return !message.blind;
+  if (message.blind) return false;
+  const whisper = message.whisper ?? [];
+  return !whisper.length || whisper.includes(user?.id);
+}
+
 export const gmIds = () => game.users.filter(u => u.isGM).map(u => u.id);
 
 /* usedtp Logger self-tests make actors and scenes in this folder. Their cards are not real play. */

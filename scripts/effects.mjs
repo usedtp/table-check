@@ -1,6 +1,6 @@
 import { MODULE_ID, cfg } from "./settings.mjs";
 import { log } from "./diag.mjs";
-import { isSelfTest, docFrom, L } from "./world.mjs";
+import { isSelfTest, docFrom, L, visibleTo } from "./world.mjs";
 
 /** dnd5e moved some effect keys; read old and new the same way. */
 const LEGACY_KEYS = {
@@ -187,15 +187,6 @@ async function applyHere(message, actors) {
 const REQUEST = "applyEffects";
 const MAX_ACTORS = 50;
 const gmHelper = () => globalThis.UsedtpLogger?.gm ?? game.modules?.get("usedtp-logger")?.api?.gm ?? null;
-
-/** Who can see the card, worked out for any user (message.visible answers for this browser's user only). */
-function visibleTo(message, user) {
-  if (user?.isGM) return true;
-  if (message.author?.id === user?.id) return !message.blind;
-  if (message.blind) return false;
-  const whisper = message.whisper ?? [];
-  return !whisper.length || whisper.includes(user?.id);
-}
 
 const actorOf = d => (d?.documentName === "Actor" ? d : d?.actor ?? null);
 const isId = v => typeof v === "string" && /^[A-Za-z0-9]{1,64}$/.test(v);

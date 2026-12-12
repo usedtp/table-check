@@ -20,6 +20,7 @@ export function registerSettings() {
   reg("dispositionOnScene", { type: String, default: "problems", choices: choices("dispositionOnScene", ["problems", "always", "off"]) });
   reg("gmTodo", { type: Boolean, default: true });
   reg("effectCheck", { type: Boolean, default: true });
+  reg("reactionReminder", { type: Boolean, default: true });
 }
 
 /*

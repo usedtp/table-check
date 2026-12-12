@@ -20,6 +20,7 @@ Catches targeting mistakes in dnd5e and lets the GM fix them after the roll.
 - **Disposition fixer.** Friendly Fire depends on token disposition. The token controls button (people icon) lists tokens that look wrong (player-owned but not Friendly, Neutral in combat) and fixes them in one go. It also opens when combat starts if anything looks wrong.
 
 - **GM to-do bar.** An orange bar at the top of the GM's screen when something was never applied: effects from spell and feature cards, or damage and healing whose target's hit points did not change. Each item has the button that fixes it. Items go away when fixed, dismissed, or when their card or creature is deleted.
+- **Reaction reminder on a hit.** When an attack hits a player's creature that has a Reaction ready for it, the player gets a whisper before damage is rolled: Shield (+5 AC, and whether the attack would then miss), Defensive Duelist (melee attack, Finesse weapon held), Uncanny Dodge (halve the damage) and Deflect Attacks (Bludgeoning, Piercing or Slashing damage). Ready means Shield is prepared with a spell slot or use left, and a feature has a use left. If the player cannot see the attack card, the GM gets the whisper instead, so a hidden roll stays hidden. The active GM's browser sends it.
 - **Effect check.** Under spell and feature cards that create effects (Bless, Rage, Mage Armor), says when an effect never reached its creature or nothing was targeted, and applies it in one click.
 
 Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Continue, and the GM sees it was confirmed.
@@ -40,8 +41,10 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 | Open the disposition list when a scene opens | When something looks wrong (or Always, Never) |
 | GM to-do bar | on |
 | Effect check on spell and feature cards | on |
+| Reaction reminder on a hit | on |
 
 ## Limits
+- Reaction reminder: whether the creature already used its Reaction this round is not tracked, and Uncanny Dodge's "an attacker you can see" is not checked. Reactions are found by the item's dnd5e identifier or name: Shield, Defensive Duelist, Uncanny Dodge, Deflect Attacks.
 - Range is not checked for area uses (the range is to the point of origin) or Self.
 - A thrown weapon before the roll: the melee or thrown choice is not made yet, so only the throw range is checked. The attack card uses the chosen mode.
 - Features that extend range or remove long-range Disadvantage (for example Sharpshooter, Spell Sniper) are not read.

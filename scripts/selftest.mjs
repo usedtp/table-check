@@ -9,6 +9,7 @@ import { pickTokens, roundFeet } from "./picker.mjs";
 import { timing, listItems } from "./todo.mjs";
 import { checkCard, apply as applyEffects } from "./effects.mjs";
 import { fixtureData, saveFixtures, FIXTURE_DIR } from "./fixtures.mjs";
+import { remindersFor } from "./reactions.mjs";
 
 /*
  * Live self-test, run by usedtp Logger in the GM's browser once per module version.
@@ -160,6 +161,24 @@ async function run(t) {
       t.equal(roll.d20.total, kept, "higher d20 counts");
       t.ok(Number.isFinite(roll.total) && roll.total >= kept, `total recomputed (${roll.total})`);
       await goblin.toggleStatusEffect("prone", { active: false });
+    });
+  });
+
+  await t.feature("reactions", async () => {
+    await t.step("a hit on a creature with Shield prepared and a slot left lists Shield before damage", async () => {
+      if (!game.packs.get("dnd5e.spells24")) return;
+      const [shield] = await t.items(ally, "dnd5e.spells24", ["Shield"]);
+      await shield.update({ "system.method": "spell", "system.prepared": 1 });
+      await ally.update({ "system.spells.spell1.override": 2, "system.spells.spell1.value": 1 });
+      const card = await attackOn(allyTok, "attack card on the ally with Shield");
+      const roll = card.rolls[0];
+      const ac = card.system.targets[0]?.ac;
+      t.ok(Number.isFinite(ac) && roll.total >= ac, `the attack hits (total ${roll.total}, AC ${ac})`);
+      const found = remindersFor(card);
+      t.equal(found.map(r => r.reactions.map(x => x.key).join("+")).join(","), "shield", `Shield found (identifier ${shield.system.identifier}, method ${shield.system.method}, prepared ${shield.system.prepared})`);
+      t.equal(found[0]?.players.length ?? 0, 0, "a test actor has no player, so no whisper is sent");
+      await shield.delete();
+      await card.delete();
     });
   });
 

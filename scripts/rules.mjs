@@ -256,6 +256,49 @@ export function undoHp(current, entry) {
   return { value, temp: Math.max(0, (current.temp ?? 0) + back("temp")), tempmax };
 }
 
+/* ---------------------------------------- */
+/*  Reactions when hit (2024 PHB, SRD 5.2)   */
+/* ---------------------------------------- */
+
+/**
+ * Hit or miss of an attack roll against an AC. A Critical Hit always hits, a natural 1 always misses.
+ * null = cannot tell (no AC known, or no total).
+ */
+export function attackHits({ total, critical = false, fumble = false } = {}, ac) {
+  if (critical) return true;
+  if (fumble) return false;
+  if (!Number.isFinite(total) || !Number.isFinite(ac)) return null;
+  return total >= ac;
+}
+
+const PHYSICAL = ["bludgeoning", "piercing", "slashing"];
+
+/**
+ * Reactions a creature can take when an attack roll hits it, before damage (2024 PHB):
+ *  shield            Shield spell: +5 AC, also against the triggering attack.
+ *  defensive-duelist feat: holding a Finesse weapon, hit by a melee attack: + Proficiency Bonus to AC.
+ *  uncanny-dodge     Rogue: halve the attack's damage (an attacker the creature can see; not checked).
+ *  deflect-attacks   Monk: reduce the damage when it includes Bludgeoning, Piercing or Slashing.
+ * An Incapacitated creature takes no Reactions.
+ * @param {object} target  { statuses, ready: string[] (keys above whose item is ready), pb, finesse }
+ * @param {object} attack  { total, critical, ac, melee, damageTypes: string[] (empty = unknown) }
+ * @returns {{ key: string, ac?: number, miss?: boolean }[]}  miss: the AC bonus turns this hit into a miss.
+ */
+export function hitReactions(target, attack) {
+  const statuses = new Set(target?.statuses ?? []);
+  if (INCAPACITATED.some(s => statuses.has(s))) return [];
+  const ready = new Set(target?.ready ?? []);
+  const types = attack?.damageTypes ?? [];
+  const missWith = bonus => !attack?.critical && Number.isFinite(attack?.total) && Number.isFinite(attack?.ac) && attack.total < attack.ac + bonus;
+  const out = [];
+  if (ready.has("shield")) out.push({ key: "shield", ac: 5, miss: missWith(5) });
+  const pb = Number(target?.pb) || 0;
+  if (ready.has("defensive-duelist") && attack?.melee && target?.finesse && pb > 0) out.push({ key: "defensive-duelist", ac: pb, miss: missWith(pb) });
+  if (ready.has("uncanny-dodge")) out.push({ key: "uncanny-dodge" });
+  if (ready.has("deflect-attacks") && (!types.length || types.some(t => PHYSICAL.includes(t)))) out.push({ key: "deflect-attacks" });
+  return out;
+}
+
 /** Damage multiplier for a save-based damage card, as dnd5e's damage tray does. null = save not rolled yet. */
 export function saveMultiplier(onSave, outcome) {
   if (!onSave) return 1;

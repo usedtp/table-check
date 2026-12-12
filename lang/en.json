@@ -64,6 +64,10 @@
         "problems": "When something looks wrong",
         "always": "Always",
         "off": "Never"
+      },
+      "reactionReminder": {
+        "name": "Reaction reminder on a hit",
+        "hint": "When an attack hits a player's creature that has Shield, Defensive Duelist, Uncanny Dodge or Deflect Attacks ready, the player gets a whisper before damage. If the player cannot see the attack card, the GM gets it instead, so the roll stays hidden. Ready means prepared with a slot or use left; whether the Reaction was already used this round is not tracked."
       }
     },
     "warn": {
@@ -222,6 +226,18 @@
       "none": "No creature in combat, in range and in sight. Open Others below.",
       "others": "Others: out of range, not in this combat, or out of sight ({count})",
       "dispHint": "GM: change this token's side. Saved at once. To also fix the actor's default token, use Fix token dispositions in the token controls."
+    },
+    "reaction": {
+      "title": "Reaction before damage",
+      "hit": "{attacker} hits {target} with {item}.",
+      "free": "Each needs your Reaction to be unused. Say so before damage is rolled.",
+      "askPlayer": "{target}'s player cannot see this attack roll. Ask them before rolling damage.",
+      "shield": "{name}: +5 AC until the start of their next turn.",
+      "shieldMiss": "{name}: +5 AC, and this attack would miss.",
+      "defensive-duelist": "{name}: +{ac} AC against this melee attack.",
+      "defensive-duelistMiss": "{name}: +{ac} AC, and this attack would miss.",
+      "uncanny-dodge": "{name}: halve this attack's damage.",
+      "deflect-attacks": "{name}: reduce this attack's damage by 1d10 + Dexterity modifier + Monk level."
     }
   }
 }
