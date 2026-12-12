@@ -94,7 +94,7 @@ test("an empty scene: the dialog says so and does not open", async () => {
 test("every text in the dialog is a real language key, the default-token label included (fixed in 0.4.1)", async () => {
   env.dialogAnswers.push(null);
   await disp.openDialog(scene);
-  const [opts] = env.dialogs;
+  const [{ options: opts }] = env.dialogs;
   const keys = [...new Set([...opts.content.matchAll(/TCHK\.[\w.-]+/g)].map(m => m[0].slice(5)))];
   assert.ok(keys.includes("disp.alsoDefault"), keys.join(","));
   for (const k of [...keys, "disp.title", "disp.apply", "disp.cancel"]) assert.ok(hasKey(k), `missing TCHK.${k}`);
@@ -104,7 +104,7 @@ test("every text in the dialog is a real language key, the default-token label i
 test("rows that look wrong come first, with their suggestion selected", async () => {
   env.dialogAnswers.push(null);
   await disp.openDialog(scene);
-  const html = env.dialogs[0].content;
+  const html = env.dialogs[0].options.content;
   assert.ok(html.indexOf("Hero") < html.indexOf("Goblin") && html.indexOf("Hero") < html.indexOf("Ogre"), "Hero row first");
   assert.match(html, new RegExp(`name="d-${heroTok.id}">[^]*?<option value="1" selected>`));
 });
@@ -112,7 +112,7 @@ test("rows that look wrong come first, with their suggestion selected", async ()
 test("only problems: the dialog lists only rows with a suggestion", async () => {
   env.dialogAnswers.push(null);
   await disp.openDialog(scene, { onlyProblems: true });
-  const html = env.dialogs[0].content;
+  const html = env.dialogs[0].options.content;
   assert.ok(html.includes("Hero") && !html.includes("Ogre") && !html.includes("Goblin"));
 });
 
@@ -201,7 +201,7 @@ test("combat start with a wrong token in the fight warns the GM and lists only t
   Hooks.callAll("combatStart", c);
   await env.settle();
   assert.ok(env.notes.some(x => x.type === "warning" && x.message === "TCHK.disp.combatWarn"));
-  const html = env.dialogs[0].content;
+  const html = env.dialogs[0].options.content;
   assert.ok(html.includes("Ogre") && !html.includes("Goblin"));
 });
 

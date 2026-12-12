@@ -14,21 +14,12 @@ export function setup({ settings = {} } = {}) {
     users: [{ id: "gm", name: "GM", isGM: true }, { id: "p1", name: "Player 1" }, { id: "p2", name: "Player 2" }],
     modules: { "table-check": { id: "table-check", active: true, title: "Table Check" } }
   });
-  for (const u of game.users.contents) u.targets = new Set();
-  // KIT-GAP: no User#isActiveGM.
-  for (const u of game.users.contents) Object.defineProperty(u, "isActiveGM", { get: () => game.users.activeGM === u, configurable: true });
   globalThis.document = fakeDocument();
   registerSettings();
   for (const [k, v] of Object.entries(settings)) env.store.set(`table-check.${k}`, v);
 
-  // KIT-GAP: no DialogV2. Each wait() takes the next queued answer (a value, or a function of the dialog's options).
-  env.dialogs = [];
-  env.dialogAnswers = [];
-  foundry.applications.api = { DialogV2: { wait: async opts => {
-    env.dialogs.push(opts);
-    const a = env.dialogAnswers.shift();
-    return typeof a === "function" ? a(opts) : a ?? null;
-  } } };
+  // User targets, isActiveGM and DialogV2 are the kit's: each dialog lands in env.dialogs as { kind, options } and
+  // takes the next entry of env.dialogAnswers (a value, or a function of the dialog's options), else null.
 
   // Which user created each effect: the GM request path must apply in the GM's browser.
   env.createdEffects = [];
@@ -43,10 +34,7 @@ export function setup({ settings = {} } = {}) {
       name, type, owners, items,
       system: { ...system, attributes: { prof, ...system.attributes, hp: { temp: 0, tempmax: 0, ...hp } }, _source: { attributes: { hp: { tempmax: hp.tempmax ?? 0 } } } }
     });
-    // KIT-GAP: Foundry derives statuses from effects and hasPlayerOwner from ownership; the kit has neither,
-    // and its game.users has no some().
-    a.statuses = new Set(statuses);
-    Object.defineProperty(a, "hasPlayerOwner", { get: () => game.users.contents.some(u => !u.isGM && a.testUserPermission(u, "OWNER")) });
+    a.statuses = new Set(statuses); // the kit derives hasPlayerOwner from ownership
     return a;
   };
   /** A token for an actor on the test scene; disposition 1 friendly, 0 neutral, -1 hostile, -2 secret. */
