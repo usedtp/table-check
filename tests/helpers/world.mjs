@@ -11,9 +11,12 @@ import { registerSettings } from "../../scripts/settings.mjs";
  */
 export function setup({ settings = {} } = {}) {
   const env = installWorld({
-    users: [{ id: "gm", name: "GM", isGM: true }, { id: "p1", name: "Player 1" }, { id: "p2", name: "Player 2" }]
+    users: [{ id: "gm", name: "GM", isGM: true }, { id: "p1", name: "Player 1" }, { id: "p2", name: "Player 2" }],
+    modules: { "table-check": { id: "table-check", active: true, title: "Table Check" } }
   });
   for (const u of game.users.contents) u.targets = new Set();
+  // KIT-GAP: no User#isActiveGM.
+  for (const u of game.users.contents) Object.defineProperty(u, "isActiveGM", { get: () => game.users.activeGM === u, configurable: true });
   globalThis.document = fakeDocument();
   registerSettings();
   for (const [k, v] of Object.entries(settings)) env.store.set(`table-check.${k}`, v);
@@ -48,6 +51,8 @@ export function setup({ settings = {} } = {}) {
   };
   /** A token for an actor on the test scene; disposition 1 friendly, 0 neutral, -1 hostile, -2 secret. */
   env.token = (actor, { disposition = 1, name = actor.name } = {}) => kit.token(scene, actor, { disposition, name });
+  /** A token for an actor on another scene (env.scene). */
+  env.tokenOn = (onScene, actor, { disposition = 1, name = actor.name, ...data } = {}) => kit.token(onScene, actor, { ...data, disposition, name });
   /**
    * A dnd5e chat card. author: user id. activity: plain object (type, effects: [{ effect }], target, range).
    * targets: tokens. whisper: user ids. blind: only the GM and the author's own rules see it.
@@ -74,9 +79,28 @@ export function setup({ settings = {} } = {}) {
 
 /**
  * KIT-GAP: the kit has no DOM. A bare document for code that draws the to-do bar or refreshes chat boxes:
- * the chat log is empty, and created elements only keep their children.
+ * the chat log is empty. A created element keeps its children and its innerHTML; querySelector on it gives one
+ * stub per selector, whose click listeners a test can run with `el.click(selector)`.
  */
 export function fakeDocument() {
-  const el = () => ({ children: [], dataset: {}, append(...c) { this.children.push(...c); }, replaceChildren() { this.children = []; }, addEventListener() {}, remove() {}, replaceWith() {} });
+  const el = () => {
+    const found = new Map();
+    return {
+      children: [], dataset: {}, className: "", innerHTML: "",
+      append(...c) { this.children.push(...c); }, replaceChildren() { this.children = []; },
+      addEventListener() {}, remove() {}, replaceWith() {},
+      querySelector(sel) {
+        if (!found.has(sel)) {
+          const listeners = [];
+          found.set(sel, { listeners, addEventListener: (type, fn) => listeners.push({ type, fn }) });
+        }
+        return found.get(sel);
+      },
+      click(sel) {
+        const ev = { preventDefault() {}, stopPropagation() {} };
+        for (const l of found.get(sel)?.listeners ?? []) if (l.type === "click") l.fn(ev);
+      }
+    };
+  };
   return { getElementById: () => null, createElement: el, body: el(), querySelector: () => null, querySelectorAll: () => [] };
 }
