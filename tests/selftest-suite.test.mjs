@@ -1,5 +1,6 @@
 // The live self-test's outline, run with a runner that records each feature and does not run it: which features
-// exist and in what order, the test settings during a run, and what is put back after it.
+// exist and in what order, which steps each has (recorded, not run), the test settings during a run, and what is
+// put back after it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setup } from "./helpers/world.mjs";
@@ -11,12 +12,17 @@ const { timing } = await import("../scripts/todo.mjs");
 
 function runner() {
   const doc = () => ({ id: "x", items: { get: () => ({ system: { activities: [] } }) }, update: async () => {} });
-  const seen = { features: [], settings: null, skipped: null, ownTest: null };
+  const seen = { features: [], steps: {}, settings: null, skipped: null, ownTest: null };
+  let current = null;
   const t = {
     scene: async () => ({}), actor: async () => doc(), token: async () => doc(), items: async () => [doc()], fixDice() {},
     skip: reason => { seen.skipped = reason; },
-    feature: async name => {
+    step: async name => { seen.steps[current].push(name); },
+    feature: async (name, fn) => {
       seen.features.push(name);
+      current = name;
+      seen.steps[name] = [];
+      await fn();
       seen.settings ??= { warnMode: cfg.warnMode, advantageChange: cfg.advantageChange, outOfRange: cfg.outOfRange };
       seen.ownTest ??= ownTest.on;
     }
@@ -36,6 +42,10 @@ test("the self-test has its features in order, runs them on test settings, and p
   assert.equal(ownTest.on, false);
   assert.deepEqual({ ...timing }, before, "timings put back");
   assert.equal(seen.skipped, null);
+  for (const f of seen.features) assert.ok(seen.steps[f].length > 0, `${f} has steps`);
+  assert.ok(seen.steps.warnings.some(n => /chosen mode is checked/.test(n)), "thrown mode step");
+  assert.ok(seen.steps.warnings.some(n => /Total Cover/.test(n)), "cover step");
+  assert.ok(seen.steps.advantage.some(n => /own Advantage/.test(n)), "attacker effect step");
 });
 
 test("with no dnd5e equipment compendium the self-test skips", async () => {

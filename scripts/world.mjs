@@ -1,4 +1,4 @@
-import { classify, side, targetModes, rangeSpec, toFeet, attackerModes } from "./rules.mjs";
+import { classify, side, targetModes, rangeSpec, toFeet, attackerModes, coverLevel } from "./rules.mjs";
 
 /* Reads Foundry and dnd5e data into the plain shapes rules.mjs works on. */
 
@@ -240,4 +240,47 @@ export function isSelfTest(message) {
   try { actor = message.getAssociatedActor?.() ?? null; } catch (err) { actor = null; }
   actor ??= message.speaker?.actor ? game.actors?.get(message.speaker.actor) : null;
   return isSelfTestActor(actor);
+}
+
+/* Cover (list item 19): square grids only, from the tokens' saved positions and the scene's walls. */
+const COVER_STATUSES = ["coverHalf", "coverThreeQuarters", "coverTotal"];
+
+function squaresOf(doc, s) {
+  const src = doc._source ?? doc;
+  const w = Math.max(1, Math.round(src.width ?? 1));
+  const h = Math.max(1, Math.round(src.height ?? 1));
+  // A Tiny creature fills less than a square: use its own size.
+  if ((src.width ?? 1) < 1) return [{ x: src.x, y: src.y, s: s * (src.width ?? 1) }];
+  const out = [];
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) out.push({ x: src.x + i * s, y: src.y + j * s, s });
+  return out;
+}
+
+/** A wall that is a physical obstacle: blocks movement or sight, and is not an open door. */
+export function obstacle(wall) {
+  const NONE = CONST?.WALL_MOVEMENT_TYPES?.NONE ?? 0;
+  const SNONE = CONST?.WALL_SENSE_TYPES?.NONE ?? 0;
+  const OPEN = CONST?.WALL_DOOR_STATES?.OPEN ?? 1;
+  if (wall.door && wall.ds === OPEN) return false;
+  return wall.move !== NONE || wall.sight !== SNONE;
+}
+
+/**
+ * Cover the target has against the attacker: "none", "half", "threeQuarters" or "total". null when it cannot be
+ * worked out (no grid or not a square grid, tokens on different scenes) or the GM set a cover status on the target.
+ */
+export function coverFor(attackerToken, targetToken) {
+  const a = docOf(attackerToken);
+  const t = docOf(targetToken);
+  const scene = t?.parent;
+  if (!a || !t || !scene || a.parent !== scene) return null;
+  const grid = scene.grid;
+  const SQUARE = CONST?.GRID_TYPES?.SQUARE ?? 1;
+  if (!grid?.size || (grid.type ?? SQUARE) !== SQUARE) return null;
+  if (COVER_STATUSES.some(c => t.actor?.statuses?.has(c))) return null;
+  const s = grid.size;
+  const walls = [...(scene.walls ?? [])].filter(obstacle).map(w => w.c);
+  const creatures = [...(scene.tokens ?? [])].filter(o => o !== a && o !== t && o.id !== a.id && o.id !== t.id && !o.hidden)
+    .map(o => { const src = o._source ?? o; return { x: src.x, y: src.y, w: (src.width ?? 1) * s, h: (src.height ?? 1) * s }; });
+  return coverLevel(squaresOf(a, s), squaresOf(t, s), walls, creatures);
 }

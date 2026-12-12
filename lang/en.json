@@ -30,6 +30,10 @@
         "name": "Check: Target at 0 HP",
         "hint": "An attack or harmful spell aimed at a monster that is already at 0 HP."
       },
+      "cover": {
+        "name": "Check: Cover",
+        "hint": "On attack cards, the GM sees when a target has Half, Three-Quarters or Total Cover from walls (open doors do not count) or Half Cover from another creature in the way. Square grids only. The roll and the card's Hit or Miss are not changed; the player is not prompted."
+      },
       "outOfRange": {
         "name": "Check: Target out of range",
         "hint": "A target beyond the weapon's, spell's or feature's reach or range, measured token edge to token edge. A ranged or thrown attack beyond normal range, or with an enemy within 5 ft that is not Incapacitated, gets a Disadvantage note; the roll is not changed. Area and Self uses are skipped."
@@ -81,6 +85,9 @@
       "outOfRange": "Out of range: {names}.",
       "longRange": "Disadvantage: beyond normal range: {names}.",
       "closeCombat": "Disadvantage: ranged attack with an enemy within 5 ft: {names}.",
+      "halfCover": "Half Cover (+2 AC): {names}.",
+      "threeQuartersCover": "Three-Quarters Cover (+5 AC): {names}.",
+      "totalCover": "Total Cover, can't be targeted directly: {names}.",
       "damageDiffers": "Damage targets differ from the attack's targets: {names}.",
       "noTargetSave": "No target: no one is asked to save, and damage cannot be applied."
     },

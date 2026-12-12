@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.0
+- New check: Cover. On attack cards the GM sees which targets have Half Cover (+2 AC), Three-Quarters Cover (+5 AC) or Total Cover, worked out from the scene's walls with lines from the attacker's best corner to the corners of the target's square. A visible creature in the way gives Half Cover. Open doors do not block. Square grids only. The player is not prompted and the card's Hit or Miss is not changed. New world setting "Check: Cover", on by default.
+
 ## 0.13.0
 - New check after the attack dialog for weapons that can be thrown (Javelin, Dagger, Handaxe and the like). Before the dialog the player has not chosen to swing or throw, so only the throw range could be checked. Now the chosen mode is checked too: a swing at a target beyond reach, or a throw with an enemy within 5 ft, shows the "Check your targets" prompt before the d20 is rolled. Continue rolls with the mode, ability, mastery, Advantage and situational bonus chosen in the dialog, without showing it again.
 
