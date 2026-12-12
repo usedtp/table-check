@@ -8,6 +8,7 @@ import { ownTest, rangeDistance } from "./world.mjs";
 import { pickTokens, roundFeet } from "./picker.mjs";
 import { timing, listItems } from "./todo.mjs";
 import { checkCard, apply as applyEffects } from "./effects.mjs";
+import { fixtureData, saveFixtures, FIXTURE_DIR } from "./fixtures.mjs";
 
 /*
  * Live self-test, run by usedtp Logger in the GM's browser once per module version.
@@ -237,7 +238,28 @@ async function run(t) {
     });
   });
 
-  void fighterTok;
+  // Testing review fix 8: save real v14 and dnd5e data for the Node tests. Runs last; it changes nothing in play.
+  await t.feature("fixtures", async () => {
+    await t.step("real actor, weapon, spell, token, cards and rolls are saved as test fixtures", async () => {
+      const start = Date.now();
+      const card = await attackOn(goblinTok, "attack card for fixtures");
+      await activity().rollDamage({}, { configure: false }, { data: { system: { origin: card._source.system.origin } } });
+      const dmg = await t.waitFor(() => latest("damage", start), { message: "damage card for fixtures" });
+      const spell = game.packs.get("dnd5e.spells24") ? (await t.items(fighter, "dnd5e.spells24", ["Bless"]))[0] : null;
+      const data = fixtureData({
+        actor: fighter, weapon: fighter.items.get(mace.id), spell, token: fighterTok, attackCard: card, damageCard: dmg,
+        version: { foundry: game.version, dnd5e: game.system.version, module: game.modules.get(MODULE_ID)?.version }
+      });
+      for (const name of ["actor", "weapon", "token", "attack-card", "damage-card", "attack-roll", "damage-roll"]) t.ok(data[name], `${name} captured`);
+      const saved = await saveFixtures(data);
+      const listed = (await (foundry.applications.apps.FilePicker.implementation ?? foundry.applications.apps.FilePicker).browse("data", FIXTURE_DIR)).files ?? [];
+      const missing = saved.filter(p => !listed.some(f => decodeURIComponent(f).endsWith(p)));
+      t.equal(missing.join(", "), "", `every fixture is in Data/${FIXTURE_DIR} (${saved.length} saved)`);
+      for (const tk of [...game.user.targets]) tk.setTarget(false, { releaseOthers: false });
+      await dmg.delete();
+      await card.delete();
+    });
+  });
 }
 
 /** Shared dry run (usedtp Logger): this commit's settings and api, then its suite. */

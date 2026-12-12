@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.1
+- The live self-test has a new last part, "fixtures": it saves the real Foundry and dnd5e data it makes (a test actor, weapon, spell, token, attack and damage cards and their rolls) as JSON files in the Data folder under usedtp-fixtures/table-check. Node tests can then be built from real data. No change in play.
+
 ## 0.10.0
 - New warning, under the range check: a ranged attack with an enemy within 5 ft that is not Incapacitated gets the note "Disadvantage: ranged attack with an enemy within 5 ft" (2024 rules, Ranged Attacks in Close Combat). The roll is not changed. Hidden tokens are not counted, so the note never gives one away.
 - When a player clicks Continue on the target prompt, the attack or use now runs again with everything it started with: Roll Mode, Advantage or Disadvantage set by a macro or another module, and extra bonuses. Before, some of these were dropped.
