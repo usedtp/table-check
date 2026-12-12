@@ -38,10 +38,10 @@ export function setup({ settings = {} } = {}) {
   const scene = env.scene({ name: "Table", view: false });
 
   /** A dnd5e actor whose owners are the given user ids. hp: { value, max, temp, tempmax }. */
-  env.actor = ({ name, owners = [], hp = { value: 10, max: 10 }, type = "character", statuses = [] } = {}) => {
+  env.actor = ({ name, owners = [], hp = { value: 10, max: 10 }, type = "character", statuses = [], items = [], system = {}, prof = 2 } = {}) => {
     const a = kit.actor({
-      name, type, owners,
-      system: { attributes: { hp: { temp: 0, tempmax: 0, ...hp } }, _source: { attributes: { hp: { tempmax: hp.tempmax ?? 0 } } } }
+      name, type, owners, items,
+      system: { ...system, attributes: { prof, ...system.attributes, hp: { temp: 0, tempmax: 0, ...hp } }, _source: { attributes: { hp: { tempmax: hp.tempmax ?? 0 } } } }
     });
     // KIT-GAP: Foundry derives statuses from effects and hasPlayerOwner from ownership; the kit has neither,
     // and its game.users has no some().
@@ -57,11 +57,13 @@ export function setup({ settings = {} } = {}) {
    * A dnd5e chat card. author: user id. activity: plain object (type, effects: [{ effect }], target, range).
    * targets: tokens. whisper: user ids. blind: only the GM and the author's own rules see it.
    */
-  env.card = ({ type = "usage", author = "p1", activity = null, targets = [], whisper = [], blind = false, timestamp = Date.now(), caster = null } = {}) => {
+  env.card = ({ type = "usage", author = "p1", activity = null, targets = [], whisper = [], blind = false, timestamp = Date.now(), caster = null, ac, roll, mode } = {}) => {
     const m = kit.message({
       type, author, timestamp, whisper, blind, speaker: { alias: caster?.name ?? "" },
-      system: { targets: targets.map(t => ({ token: t.uuid, actor: t.actor?.uuid, name: t.name })) }
+      system: { mode, targets: targets.map(t => ({ token: t.uuid, actor: t.actor?.uuid, name: t.name, ...(ac === undefined ? {} : { ac }) })) }
     });
+    // KIT-GAP (dnd5e): D20Roll is not modelled; an attack roll here is { total, isCritical, isFumble }.
+    if (roll) m.rolls = [{ isCritical: false, isFumble: false, ...roll }];
     if (activity) activity.actor ??= caster;
     // KIT-GAP (dnd5e): chat cards know their activity, actor and item.
     m.getAssociatedActivity = () => activity;

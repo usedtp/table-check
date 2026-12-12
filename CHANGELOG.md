@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.0
+- New: Reaction reminder on a hit. When an attack hits a player's creature that has Shield, Defensive Duelist, Uncanny Dodge or Deflect Attacks ready, the player gets a whisper before damage, naming each Reaction and, for Shield and Defensive Duelist, whether the attack would then miss. If the player cannot see the attack card, the GM gets the whisper instead. New world setting "Reaction reminder on a hit", on by default.
+
 ## 0.10.1
 - The live self-test has a new last part, "fixtures": it saves the real Foundry and dnd5e data it makes (a test actor, weapon, spell, token, attack and damage cards and their rolls) as JSON files in the Data folder under usedtp-fixtures/table-check. Node tests can then be built from real data. No change in play.
 

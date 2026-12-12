@@ -50,3 +50,12 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - main.mjs hooks in on import, so tests/main.test.mjs imports `../scripts/main.mjs?copy=N` once per test; coverage still counts it as scripts/main.mjs. (2026-12-12)
 - Kit gaps the helper fills: User#isActiveGM, an element whose querySelector gives clickable stubs (`el.click(selector)`), and a `table-check` entry in game.modules so main.mjs can set its api. (2026-12-12)
 - Real-data fixtures: the self-test's last part ("fixtures", 0.10.1) saves actor, weapon, spell, token, attack and damage cards and their rolls as JSON to Data/usedtp-fixtures/table-check. Copy them into tests/fixtures (check for user ids and names first) before writing Node tests on them. Not run live yet. (2026-12-12)
+
+## Reaction reminder (0.11.0)
+- dnd5e 6.1.2 spells: `system.method` ("spell", "pact", "innate", "atwill", "ritual") and `system.prepared` (0 unprepared, 1 prepared, 2 always); `CONFIG.DND5E.spellcasting[method]` says whether it `prepares` and uses `slots`. Slots are `system.spells.spell1..9` and `pact` (with its own `level`). reactions.mjs falls back to method names when CONFIG is missing (Node tests). (2026-12-12, read dnd5e module/data/item/spell.mjs and config.mjs)
+- SRD 2024 items carry `system.identifier` (shield, uncanny-dodge, deflect-attacks); reactions are matched by identifier, then by slugged name. The live step "reactions" checks the real Shield from dnd5e.spells24. (2026-12-12)
+- Foundry i18n reads nested keys: a key with a dot inside one JSON key ("shield.miss") is not found. Use flat names (shieldMiss). (2026-12-12, caught in review before commit)
+- A world reminder must not leak a hidden roll: reactions.mjs whispers the player only when `visibleTo(card, player)` (now in world.mjs, shared with effects.mjs), else the GM. (2026-12-12, tests/reactions.test.mjs)
+- Kit: `update({ ownership: { default: 0 } })` merges deeply and keeps a player's OWNER; remove it with `"ownership.-=p1": null`. (2026-12-12, tests/reactions.test.mjs, failed until fixed)
+- module.json `download` still pointed at 0.8.1 although an earlier line said it was fixed; set to the release version with each bump. (2026-12-12)
+
