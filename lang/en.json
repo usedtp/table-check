@@ -87,6 +87,7 @@
     "prompt": {
       "title": "Check your targets",
       "intro": "{name}:",
+      "modeIntro": "{name}, {mode}:",
       "how": "Fix targets: pick the right creatures from a list, then it is used with them. Continue: roll with these targets; the GM is told you confirmed.",
       "fix": "Fix targets",
       "go": "Continue"

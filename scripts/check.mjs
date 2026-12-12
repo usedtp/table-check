@@ -13,6 +13,8 @@ import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf,
 const CARD_TYPES = new Set(["usage", "attack", "damage", "healing"]);
 const BYPASS_MS = 30000;
 const bypass = new Map(); // activity uuid -> { key, until }
+const modeBypass = new Map(); // activity uuid -> { key, until }, for the check after the attack dialog
+const RERUN_MODE = "table-check-advantageMode"; // roll option carrying the dialog's Advantage choice into a rerun
 
 export const warningText = w => L(`warn.${w.code}`, { names: w.names.join(", "), count: w.count ?? "", have: w.have ?? "" });
 
@@ -48,11 +50,11 @@ function confirmedRecently(activity, key) {
 }
 
 /** Returns "go", "fix" (picked new targets) or null (closed or cancelled). */
-async function ask(activity, warnings) {
+async function ask(activity, warnings, intro = L("prompt.intro", { name: activity.item?.name ?? activity.name })) {
   const list = warnings.map(w => `<li>${esc(warningText(w))}</li>`).join("");
   const action = await foundry.applications.api.DialogV2.wait({
     window: { title: L("prompt.title"), icon: "fa-solid fa-crosshairs" },
-    content: `<p>${esc(L("prompt.intro", { name: activity.item?.name ?? activity.name }))}</p><ul class="tchk-list">${list}</ul><p>${esc(L("prompt.how"))}</p>`,
+    content: `<p>${esc(intro)}</p><ul class="tchk-list">${list}</ul><p>${esc(L("prompt.how"))}</p>`,
     buttons: [
       { action: "fix", label: L("prompt.fix"), icon: "fa-solid fa-crosshairs", default: true },
       { action: "go", label: L("prompt.go"), icon: "fa-solid fa-check" }
@@ -107,6 +109,67 @@ function gate(activity, rerun) {
     } else if (action === "fix") {
       // New targets are checked again when it runs; a wrong pick prompts again.
       if (await fixTargets(activity, activityKind(activity))) await rerun();
+    }
+  });
+  return false;
+}
+
+const sameWarning = (a, b) => a.code === b.code && a.names.join() === b.names.join();
+
+/**
+ * Warnings the chosen attack mode adds to what the check before the roll could see (list item 17). Before the
+ * roll a melee-and-thrown weapon has no mode yet, so a target beyond reach, or an enemy next to a thrower, is only
+ * known once the attack dialog says Thrown or a melee mode.
+ */
+export function modeWarnings(activity, actor, tokens, attackMode) {
+  if (!attackMode) return [];
+  const before = warningsFor(activity, actor, tokens);
+  return warningsFor(activity, actor, tokens, { attackMode }).filter(w => !before.some(b => sameWarning(b, w)));
+}
+
+/*
+ * The rerun after the check that follows the attack dialog: the dialog is not shown again, and the choices made in
+ * it (mode, ability, ammunition, mastery, Advantage, situational bonus) are kept.
+ */
+export function modeRerunConfigs(roll, config, dialog, message) {
+  const [c, d, m] = rerunConfigs("attack", config, dialog, message);
+  const o = roll?.options ?? {};
+  for (const k of ["ability", "ammunition", "mastery", "attackMode"]) if (o[k] !== undefined) c[k] = o[k];
+  const first = c.rolls?.[0] ?? {};
+  const parts = (first.parts ?? []).filter(p => p !== "@situational");
+  const data = { ...(first.data ?? {}) };
+  const situational = roll?.data?.situational;
+  if (situational) { parts.push("@situational"); data.situational = situational; }
+  const options = { ...(first.options ?? {}), attackMode: o.attackMode };
+  if (o.advantageMode !== undefined) options[RERUN_MODE] = o.advantageMode;
+  c.rolls = [{ ...first, parts, data, options }, ...(c.rolls ?? []).slice(1)];
+  d.configure = false;
+  return [c, d, m];
+}
+
+/** After the attack dialog: check again with the chosen mode. Returns false to stop the roll while asking. */
+function modeGate(rolls, config, dialog, message) {
+  const activity = config?.subject;
+  const roll = rolls?.[0];
+  const mode = roll?.options?.attackMode;
+  if (activity?.type !== "attack" || !mode || !promptPlayers() || isSelfTestActor(activity.actor)) return;
+  const tokens = [...game.user.targets].map(t => t.document);
+  const key = `${targetKey(tokens.map(t => t.uuid))}|${mode}`;
+  const b = modeBypass.get(activity.uuid);
+  if (b && b.key === key && b.until > Date.now()) return;
+  const warnings = modeWarnings(activity, activity.actor, tokens, mode);
+  if (!warnings.length) return;
+  const again = modeRerunConfigs(roll, config, dialog, message);
+  const label = CONFIG.DND5E?.attackModes?.[mode]?.label ?? mode;
+  log().debug("mode prompt", { activity: activity.uuid, mode, warnings });
+  log().guard("attack mode prompt", async () => {
+    const action = await ask(activity, warnings, L("prompt.modeIntro", { name: activity.item?.name ?? activity.name, mode: label }));
+    if (action === "go") {
+      modeBypass.set(activity.uuid, { key, until: Date.now() + BYPASS_MS });
+      bypass.set(activity.uuid, { key: targetKey(tokens.map(t => t.uuid)), until: Date.now() + BYPASS_MS, confirmed: true });
+      await realActivity(activity).rollAttack(...again);
+    } else if (action === "fix") {
+      if (await fixTargets(activity, activityKind(activity))) await realActivity(activity).rollAttack(...again);
     }
   });
   return false;
@@ -177,6 +240,23 @@ export function registerChecks() {
     } catch (err) {
       log().error("preRollAttack check failed", err);
     }
+  });
+
+  // List item 17: once the attack dialog has a mode (melee or thrown), check again. Must return false synchronously.
+  Hooks.on("dnd5e.postAttackRollConfiguration", (rolls, config, dialog, message) => {
+    try {
+      return modeGate(rolls, config, dialog, message);
+    } catch (err) {
+      log().error("attack mode check failed", err);
+    }
+  });
+
+  // A rerun after that check keeps the Advantage chosen in the dialog; dnd5e would work it out again otherwise.
+  Hooks.on("dnd5e.postBuildAttackRollConfig", (process, config) => {
+    const o = config?.options;
+    if (!o || !(RERUN_MODE in o)) return;
+    o.advantageMode = o[RERUN_MODE];
+    delete o[RERUN_MODE];
   });
 
   // Store warnings on the card as it is made, in the browser that makes it.

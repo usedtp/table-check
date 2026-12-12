@@ -330,3 +330,82 @@ test("TC-15: only the active GM writes", async () => {
   await g.env.settle();
   assert.equal(g.written().length, 0);
 });
+
+// List item 17: a melee-and-thrown weapon has no mode before the roll; the dialog's choice is checked after it.
+const { modeWarnings, modeRerunConfigs } = await import("../scripts/check.mjs");
+function javelinWorld() {
+  const a = archery();
+  const rolled = [];
+  a.javelin = { ...a.longbow, uuid: fresh(), attack: { type: { value: "melee" } }, validAttackTypes: new Set(["melee"]),
+    item: { name: "Javelin", type: "weapon", system: { attackType: "melee", properties: new Set(["thr"]), range: { value: 30, long: 120, units: "ft" } } },
+    rollAttack: async (...args) => { rolled.push(args); } };
+  a.rolled = rolled;
+  return a;
+}
+const after = (attackMode, extra = {}) => [{ options: { attackMode, ability: "str", advantageMode: 0, ...extra.options }, data: extra.data ?? {} }];
+
+test("17: a javelin swung at a goblin 25 ft away is out of reach; thrown it is not", () => {
+  const { scene, shooter, javelin } = javelinWorld();
+  const gone = placed(scene, "Gone", 6);
+  assert.equal(warningsFor(javelin, shooter, [gone]).length, 0, "before the roll: in throw range");
+  assert.deepEqual(modeWarnings(javelin, shooter, [gone], "oneHanded").map(w => [w.code, w.names.join()]), [["outOfRange", "Gone"]]);
+  assert.equal(modeWarnings(javelin, shooter, [gone], "thrown").length, 0);
+  assert.equal(modeWarnings(javelin, shooter, [gone], null).length, 0, "no mode, nothing new");
+});
+
+test("17: thrown with an enemy next to the thrower adds the close-combat note; a warning seen before the roll is not repeated", () => {
+  const { scene, archer, shooter, javelin } = javelinWorld();
+  scene.tokens = [archer, placed(scene, "Orc", 2)];
+  const far = placed(scene, "Far", 9); // 40 ft: beyond the 30 ft normal range before and after
+  assert.deepEqual(modeWarnings(javelin, shooter, [far], "thrown").map(w => w.code), ["closeCombat"]);
+});
+
+test("17: after the dialog, a melee swing out of reach stops the roll; Continue reruns it once with the dialog's choices", async () => {
+  const { env, scene, shooter, javelin, rolled, target } = javelinWorld();
+  target(placed(scene, "Gone", 6));
+  env.dialogAnswers.push("go");
+  const config = { subject: javelin, hookNames: ["attack", "d20Test", ""], rolls: [{ parts: ["1d4"], options: { advantage: true, attackMode: "thrown" } }] };
+  const rolls = after("oneHanded", { options: { advantageMode: -1, mastery: "slow" }, data: { situational: "2" } });
+  assert.equal(Hooks.call("dnd5e.postAttackRollConfiguration", rolls, config, { configure: true, options: {} }, { create: true }), false, "roll stopped");
+  await env.settle();
+  assert.equal(env.dialogs.length, 1, "one prompt");
+  assert.equal(rolled.length, 1, "rerun once");
+  const [c, d] = rolled[0];
+  assert.equal(c.attackMode, "oneHanded");
+  assert.equal(c.mastery, "slow");
+  assert.deepEqual(c.rolls[0].parts, ["1d4", "@situational"], "caller's part and the dialog's situational bonus");
+  assert.equal(c.rolls[0].data.situational, "2");
+  assert.equal(c.rolls[0].options.attackMode, "oneHanded", "the stale default mode is replaced");
+  assert.equal(c.rolls[0].options["table-check-advantageMode"], -1);
+  assert.equal(d.configure, false, "the dialog is not shown again");
+  assert.notEqual(Hooks.call("dnd5e.postAttackRollConfiguration", rolls, config, {}, {}), false, "the confirmed roll passes");
+  void shooter;
+});
+
+test("17: the rerun keeps the dialog's Advantage choice over what dnd5e works out again", () => {
+  javelinWorld();
+  const built = { options: { advantageMode: 1, "table-check-advantageMode": 0 } };
+  Hooks.callAll("dnd5e.postBuildAttackRollConfig", {}, built, 0);
+  assert.deepEqual(built.options, { advantageMode: 0 });
+  const plain = { options: { advantageMode: 1 } };
+  Hooks.callAll("dnd5e.postBuildAttackRollConfig", {}, plain, 0);
+  assert.equal(plain.options.advantageMode, 1, "other rolls untouched");
+});
+
+test("17: no prompt when the mode adds nothing; a check failure is logged and the roll goes on", async () => {
+  const { env, scene, javelin, target } = javelinWorld();
+  target(placed(scene, "Near", 2));
+  const config = { subject: javelin, rolls: [{ options: {} }] };
+  assert.notEqual(Hooks.call("dnd5e.postAttackRollConfiguration", after("oneHanded"), config, {}, {}), false);
+  assert.equal(env.dialogs.length, 0);
+  const broken = { subject: { ...javelin, uuid: fresh(), get actor() { throw new Error("gone"); } } };
+  assert.notEqual(Hooks.call("dnd5e.postAttackRollConfiguration", after("oneHanded"), broken, {}, {}), false);
+  assert.ok(env.logged.some(l => l.level === "error" && l.msg === "attack mode check failed"));
+});
+
+test("17: modeRerunConfigs with no situational bonus drops a stale one", () => {
+  javelinWorld();
+  const [c] = modeRerunConfigs({ options: { attackMode: "thrown" }, data: {} }, { rolls: [{ parts: ["@situational"], data: { situational: "1" }, options: {} }] }, {}, {});
+  assert.deepEqual(c.rolls[0].parts, []);
+  assert.equal(c.rolls[0].options["table-check-advantageMode"], undefined);
+});

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.0
+- New check after the attack dialog for weapons that can be thrown (Javelin, Dagger, Handaxe and the like). Before the dialog the player has not chosen to swing or throw, so only the throw range could be checked. Now the chosen mode is checked too: a swing at a target beyond reach, or a throw with an enemy within 5 ft, shows the "Check your targets" prompt before the d20 is rolled. Continue rolls with the mode, ability, mastery, Advantage and situational bonus chosen in the dialog, without showing it again.
+
 ## 0.12.0
 - Retarget now counts what the attacker brings to every target: its own conditions (Blinded, Frightened, Poisoned, Prone and Restrained give Disadvantage, Invisible gives Advantage) and its own effects as dnd5e reads them, such as Reckless Attack. More retargeted attacks now keep or change Advantage and Disadvantage correctly on their own, where before they were only flagged for the GM.
 

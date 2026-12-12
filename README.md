@@ -10,6 +10,7 @@ Catches targeting mistakes in dnd5e and lets the GM fix them after the roll.
   - **Too many targets:** more than the spell or feature allows.
   - **Target at 0 HP:** a monster that is already down.
   - **Target out of range:** beyond reach or range, measured token edge to token edge. Beyond a weapon's normal range is a Disadvantage note only.
+  - **Thrown or swung:** a weapon that can be thrown (Javelin, Dagger, Handaxe) has no mode until the attack dialog. After the dialog, the chosen mode is checked: a melee swing at a target beyond reach, or a throw with an enemy next to the thrower, stops the roll with the same prompt. Continue rolls with everything chosen in the dialog, without showing it again.
 - **Warns the GM on the card.** The same warnings show at the top of the card, GM only, marked "player confirmed" when the player chose Continue.
 - **Retarget.** Click **Retarget** on any usage, attack or damage card. It uses the tokens you have targeted on the map (hover, press T); with nothing targeted it opens a list of the scene's tokens to tick. Every card from that use moves:
   - Hit/Miss is redone against the new AC. The d20 stays.
@@ -46,7 +47,7 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 ## Limits
 - Reaction reminder: whether the creature already used its Reaction this round is not tracked, and Uncanny Dodge's "an attacker you can see" is not checked. Reactions are found by the item's dnd5e identifier or name: Shield, Defensive Duelist, Uncanny Dodge, Deflect Attacks.
 - Range is not checked for area uses (the range is to the point of origin) or Self.
-- A thrown weapon before the roll: the melee or thrown choice is not made yet, so only the throw range is checked. The attack card uses the chosen mode.
+- A thrown weapon: before the dialog only the throw range is checked; the chosen mode is checked after the dialog (above). A roll made with the dialog skipped uses the mode dnd5e picks (last used, else the first).
 - Features that extend range or remove long-range Disadvantage (for example Sharpshooter, Spell Sniper) are not read.
 - Advantage is read from the target's conditions, the attacker's conditions and the attacker's own effects. Spells and features that sit on the target without a condition (for example Faerie Fire, Guiding Bolt) carry no data dnd5e can read, so a roll with only those behind it is flagged, not changed. Frightened is counted without checking the source is in sight.
 - Too many targets is not checked before the roll for upcast spells; it is checked on the card.
