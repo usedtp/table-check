@@ -4,7 +4,7 @@ export const CHANNEL = `module.${MODULE_ID}`;
 
 const S = key => `TCHK.settings.${key}`;
 
-export const CHECKS = ["friendlyFire", "enemyBuffed", "noTarget", "tooMany", "downTarget", "outOfRange"];
+export const CHECKS = ["friendlyFire", "enemyBuffed", "noTarget", "tooMany", "downTarget", "outOfRange", "cover"];
 
 export function registerSettings() {
   const reg = (key, data) => game.settings.register(MODULE_ID, key, {

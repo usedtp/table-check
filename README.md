@@ -12,6 +12,7 @@ Catches targeting mistakes in dnd5e and lets the GM fix them after the roll.
   - **Target out of range:** beyond reach or range, measured token edge to token edge. Beyond a weapon's normal range is a Disadvantage note only.
   - **Thrown or swung:** a weapon that can be thrown (Javelin, Dagger, Handaxe) has no mode until the attack dialog. After the dialog, the chosen mode is checked: a melee swing at a target beyond reach, or a throw with an enemy next to the thrower, stops the roll with the same prompt. Continue rolls with everything chosen in the dialog, without showing it again.
 - **Warns the GM on the card.** The same warnings show at the top of the card, GM only, marked "player confirmed" when the player chose Continue.
+- **Cover on attack cards (GM only).** "Half Cover (+2 AC)", "Three-Quarters Cover (+5 AC)" or "Total Cover, can't be targeted directly", worked out from the scene's walls on a square grid: lines from the attacker's best corner to the four corners of one of the target's squares; 1 or 2 blocked is Half, 3 Three-Quarters, 4 Total. A visible creature in the way gives Half Cover. Open doors do not block. The player is not prompted, and the card's Hit or Miss is not changed: add the AC bonus yourself.
 - **Retarget.** Click **Retarget** on any usage, attack or damage card. It uses the tokens you have targeted on the map (hover, press T); with nothing targeted it opens a list of the scene's tokens to tick. Every card from that use moves:
   - Hit/Miss is redone against the new AC. The d20 stays.
   - Damage is applied with the new target's resistances and immunities (dnd5e works these out when Apply is clicked).
@@ -36,6 +37,7 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 | Check: Too many targets | on |
 | Check: Target at 0 HP | on |
 | Check: Target out of range | on |
+| Check: Cover | on |
 | Retarget after damage or effects were applied | Undo and reapply (or Warn only) |
 | Retarget changes Advantage or Disadvantage | Adjust the roll (or Flag only) |
 | Check dispositions when combat starts | on |
@@ -50,6 +52,7 @@ Deliberate ally targets (hitting a raging ally, a buff by reaction) are fine: Co
 - A thrown weapon: before the dialog only the throw range is checked; the chosen mode is checked after the dialog (above). A roll made with the dialog skipped uses the mode dnd5e picks (last used, else the first).
 - Features that extend range or remove long-range Disadvantage (for example Sharpshooter, Spell Sniper) are not read.
 - Advantage is read from the target's conditions, the attacker's conditions and the attacker's own effects. Spells and features that sit on the target without a condition (for example Faerie Fire, Guiding Bolt) carry no data dnd5e can read, so a roll with only those behind it is flagged, not changed. Frightened is counted without checking the source is in sight.
+- Cover: square grids only; elevation, tiles, terrain walls' heights and partial-height walls are not read; a wall that only blocks sight (a curtain) counts as an obstacle; a target with a dnd5e cover status set by the GM is skipped.
 - Too many targets is not checked before the roll for upcast spells; it is checked on the card.
 - Effects are reapplied through the card's effects tray; if the card is not in the chat log, the card says to apply them by hand.
 

@@ -2,7 +2,7 @@ import { MODULE_ID, cfg, checksOn, promptPlayers, warnGM } from "./settings.mjs"
 import { log } from "./diag.mjs";
 import { analyze, targetKey, rangeCode, closeCombat } from "./rules.mjs";
 import { pickTokens, setTargets, relevantFor, roundFeet } from "./picker.mjs";
-import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor, activityRange, rangeDistance, rangedAttack, creaturesNear } from "./world.mjs";
+import { L, esc, activityKind, sourceToken, tokenInfo, resolveDescriptor, docOf, isSelfTestActor, activityRange, rangeDistance, rangedAttack, creaturesNear, coverFor } from "./world.mjs";
 
 /*
  * Target warnings.
@@ -307,6 +307,27 @@ function gmWarnings(message) {
   return warnings;
 }
 
+const COVER_CODES = { half: "halfCover", threeQuarters: "threeQuartersCover", total: "totalCover" };
+
+/**
+ * Cover notes for the GM on an attack card (list item 19). Not a player prompt: cover is not a wrong target.
+ * A failure is logged and leaves the other warnings.
+ */
+export function coverWarnings(attackerToken, targetTokens) {
+  if (!attackerToken || !targetTokens.length || !checksOn().cover) return [];
+  try {
+    const by = {};
+    for (const t of targetTokens) {
+      const level = coverFor(attackerToken, t);
+      if (COVER_CODES[level]) (by[level] ??= []).push(docOf(t).name);
+    }
+    return Object.entries(COVER_CODES).filter(([k]) => by[k]).map(([k, code]) => ({ code, names: by[k] }));
+  } catch (err) {
+    log().error("cover check failed", err);
+    return [];
+  }
+}
+
 /** Warnings for a dnd5e card, from the targets stored on it. */
 export function cardFlags(message) {
   // The scaled activity has the upcast target count (Bless at level 2 allows 4).
@@ -330,6 +351,7 @@ export function cardFlags(message) {
     }
   }
   warnings ??= warningsFor(activity, actor, tokens, { from: speaker, scaling: message.system?.scaling, attackMode: message.type === "attack" ? message.system?.mode : null });
+  if (message.type === "attack") warnings = [...warnings, ...coverWarnings(speaker ?? sourceToken(actor), tokens)];
   if (!warnings.length) return null;
   const b = bypass.get(activity.uuid);
   const confirmed = !!b?.confirmed && b.key === targetKey(uuids) && b.until > Date.now();

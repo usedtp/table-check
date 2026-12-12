@@ -1,10 +1,10 @@
 import { MODULE_ID, TITLE, cfg, withTestSettings, registerSettings } from "./settings.mjs";
 import { api } from "./api.mjs";
-import { warningsFor, modeWarnings } from "./check.mjs";
+import { warningsFor, modeWarnings, coverWarnings } from "./check.mjs";
 import { retarget } from "./retarget.mjs";
 import { entriesFor } from "./ledger.mjs";
 import { scan, apply } from "./disposition.mjs";
-import { ownTest, rangeDistance, effectModes, ownModes } from "./world.mjs";
+import { ownTest, rangeDistance, effectModes, ownModes, coverFor } from "./world.mjs";
 import { pickTokens, roundFeet } from "./picker.mjs";
 import { timing, listItems } from "./todo.mjs";
 import { checkCard, apply as applyEffects } from "./effects.mjs";
@@ -38,7 +38,7 @@ export async function suite(t) {
 }
 
 async function run(t) {
-  await t.scene();
+  const scene = await t.scene();
   const proto = { actorLink: true };
   const fighter = await t.actor({ name: "Test Fighter", type: "character", prototypeToken: { ...proto, disposition: 1 },
     system: { abilities: { str: { value: 16 } }, attributes: { hp: { value: 30, max: 30 } } } });
@@ -126,6 +126,21 @@ async function run(t) {
       t.equal(seen, "oneHanded", "dnd5e passes the chosen mode to the hook after the dialog");
       t.equal(modeWarnings(throwing, fighter, [farTok], seen).map(w => w.code).join(","), "outOfRange", "the swing is flagged");
       t.equal(modeWarnings(throwing, fighter, [farTok], "thrown").length, 0, "the throw adds nothing");
+    });
+
+    await t.step("a goblin behind a wall has Total Cover, behind half a wall Half Cover; an open door gives none", async () => {
+      const hid = await t.actor({ name: "Test Hidden Goblin", type: "npc", prototypeToken: { ...proto, disposition: -1 } });
+      // Three squares right of the fighter, on the same row.
+      const hidTok = await t.token(hid, { x: 500, y: 200 });
+      t.equal(String(coverFor(fighterTok, hidTok)), "none", `in plain view (grid type ${scene.grid?.type}, size ${scene.grid?.size})`);
+      const [door] = await scene.createEmbeddedDocuments("Wall", [{ c: [450, 100, 450, 400], door: 1, ds: 1 }]);
+      t.equal(String(coverFor(fighterTok, hidTok)), "none", `open door (move ${door.move}, sight ${door.sight}, ds ${door.ds})`);
+      await door.update({ ds: 0 });
+      t.equal(String(coverFor(fighterTok, hidTok)), "total", "the door closed");
+      await door.update({ c: [450, 100, 450, 250], door: 0 });
+      t.equal(String(coverFor(fighterTok, hidTok)), "half", "a wall in front of the top half");
+      t.equal(coverWarnings(fighterTok, [hidTok]).map(w => w.code).join(","), "halfCover", "noted for the GM");
+      await door.delete();
     });
   });
 

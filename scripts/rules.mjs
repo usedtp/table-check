@@ -331,3 +331,64 @@ export function saveMultiplier(onSave, outcome) {
   if (outcome === "failure") return 1;
   return onSave === "half" ? 0.5 : onSave === "full" ? 1 : 0;
 }
+
+/*
+ * Cover on a square grid (list item 19). Degrees (SRD 5.2, Cover): Half +2 AC and Dexterity saves, Three-Quarters +5,
+ * Total: can't be targeted directly; only the most protective degree counts. Grid reading, the DMG's corner method:
+ * from the attacker corner that sees best, trace lines to the four corners of one target square; 1 or 2 blocked is
+ * Half, 3 Three-Quarters, all 4 Total. A creature in the way gives Half at most. Corners are moved a little inside
+ * their square so a line along a wall or grid line does not count as crossing it.
+ */
+const INSET = 0.02;
+
+/** Corners of a square { x, y, s }, moved inside it. */
+function corners({ x, y, s }) {
+  const e = s * INSET;
+  return [[x + e, y + e], [x + s - e, y + e], [x + e, y + s - e], [x + s - e, y + s - e]];
+}
+
+const orient = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+
+/** True when segment pq crosses segment ab (touching an end does not count). */
+export function crosses(p, q, a, b) {
+  return orient(p, q, a) * orient(p, q, b) < 0 && orient(a, b, p) * orient(a, b, q) < 0;
+}
+
+/** The four sides of a box { x, y, w, h }, shrunk a little so a line along its edge does not count. */
+function sides({ x, y, w, h }) {
+  const e = Math.min(w, h) * 0.1;
+  const l = x + e, r = x + w - e, t = y + e, bt = y + h - e;
+  return [[l, t, r, t], [r, t, r, bt], [r, bt, l, bt], [l, bt, l, t]];
+}
+
+/** Fewest blocked lines from the best attacker corner to the best target square. */
+function fewestBlocked(attacker, target, segs) {
+  let best = 4;
+  for (const sq of attacker) {
+    for (const from of corners(sq)) {
+      for (const tsq of target) {
+        const n = corners(tsq).filter(to => segs.some(([x0, y0, x1, y1]) => crosses(from, to, [x0, y0], [x1, y1]))).length;
+        if (n < best) best = n;
+        if (!best) return 0;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * @param {{x:number,y:number,s:number}[]} attacker  The attacker's squares, in pixels.
+ * @param {{x:number,y:number,s:number}[]} target    The target's squares.
+ * @param {number[][]} walls     Walls that block, as [x0, y0, x1, y1].
+ * @param {{x:number,y:number,w:number,h:number}[]} creatures  Other creatures' boxes.
+ * @returns {"none"|"half"|"threeQuarters"|"total"}
+ */
+export function coverLevel(attacker, target, walls = [], creatures = []) {
+  if (!attacker?.length || !target?.length) return "none";
+  const n = fewestBlocked(attacker, target, walls);
+  if (n >= 4) return "total";
+  if (n === 3) return "threeQuarters";
+  if (n > 0) return "half";
+  if (creatures.length && fewestBlocked(attacker, target, [...walls, ...creatures.flatMap(sides)]) > 0) return "half";
+  return "none";
+}
