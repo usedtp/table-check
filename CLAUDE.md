@@ -14,6 +14,7 @@ Foundry VTT v14 module for dnd5e 6.x: warns a player before a roll aimed at the 
 - Before each commit: `npm run check` runs what CI runs (syntax, lint, tests, module.json and CHANGELOG, coverage floor).
 - Setup: tests/helpers/world.mjs `setup()` on the shared kit v2 (`installWorld` from `usedtp-logger/test-kit`), with `env.actor`, `env.token`, `env.card`, `env.dialogAnswers`. Never mock `game`, `ui`, `Hooks`, `foundry` or `CONFIG` in a test file; add what the kit lacks to the helper with a `KIT-GAP:` comment.
 - Hooks fire for real: `await env.settle()` after a create, update or delete. Applying an effect starts a 300 ms refresh timer: use fake timers (`mock.timers`) and run or reset them before the test ends.
+- Live self-test steps: write new ones with `t.check` (the list form: place, do, expect, never; usedtp-logger README, "Live steps: the list form"), copied from the closest passing step (`node node_modules/usedtp-logger/ci/live-steps.mjs --like "<words>"`). CI step livesteps refuses fixed waits (setTimeout, pause, sleep) in live step files and any rise above live-steps-baseline.json. A new kind of live fault is fixed in the kit, not with a note here.
 
 ## Rules for changes
 - Branch and PR; merge only after the "check / check" CI job passes.
