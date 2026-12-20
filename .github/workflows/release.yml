@@ -10,6 +10,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
+  issues: read
 concurrency:
   group: release
   cancel-in-progress: false

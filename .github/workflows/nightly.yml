@@ -1,0 +1,17 @@
+# Nightly break check from usedtp Logger: breaks lines changed in the last 4 weeks and keeps the issue
+# "Breaks no test caught (nightly)" current. Runs free on GitHub's machines; nothing of yours is used.
+# Move to newer shared checks by changing both SHAs to the same usedtp/usedtp-logger commit as check.yml.
+name: Nightly breaks
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  issues: write
+jobs:
+  nightly:
+    uses: usedtp/usedtp-logger/.github/workflows/nightly.yml@7de6660debad9c9ad5cf52f5131c62b1e27c6e49
+    with:
+      ci-ref: 7de6660debad9c9ad5cf52f5131c62b1e27c6e49
