@@ -9,6 +9,6 @@
     "check": "node node_modules/usedtp-logger/ci/check.mjs"
   },
   "devDependencies": {
-    "usedtp-logger": "github:usedtp/usedtp-logger#e04d5b12ee5f8e82d75ff6b5a19516deb00b1e20"
+    "usedtp-logger": "github:usedtp/usedtp-logger#65640656d4bc15162e74073e13f6655a54f40807"
   }
 }
