@@ -12,6 +12,6 @@ permissions:
   issues: write
 jobs:
   nightly:
-    uses: usedtp/usedtp-logger/.github/workflows/nightly.yml@ad9e86f425bb28683e0e3ce90490b5fa6bc994ce
+    uses: usedtp/usedtp-logger/.github/workflows/nightly.yml@e04d5b12ee5f8e82d75ff6b5a19516deb00b1e20
     with:
-      ci-ref: ad9e86f425bb28683e0e3ce90490b5fa6bc994ce
+      ci-ref: e04d5b12ee5f8e82d75ff6b5a19516deb00b1e20
