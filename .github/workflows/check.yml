@@ -11,6 +11,6 @@ permissions:
   issues: read
 jobs:
   check:
-    uses: usedtp/usedtp-logger/.github/workflows/check.yml@b8360683a3cbf9cc817312ca88e813fa161664a2
+    uses: usedtp/usedtp-logger/.github/workflows/check.yml@e04d5b12ee5f8e82d75ff6b5a19516deb00b1e20
     with:
-      ci-ref: b8360683a3cbf9cc817312ca88e813fa161664a2
+      ci-ref: e04d5b12ee5f8e82d75ff6b5a19516deb00b1e20
