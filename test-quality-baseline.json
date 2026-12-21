@@ -5,6 +5,7 @@
   "noCheck": 1,
   "realWaits": 0,
   "moduleWaits": 5,
+  "handBuiltData": 0,
   "rawPosition": 0,
   "rawActiveGM": 5,
   "rawVisible": 2,
